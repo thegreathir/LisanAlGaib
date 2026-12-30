@@ -1,0 +1,148 @@
+# ==============================================================================
+# C / C++ Build Artifacts
+# ==============================================================================
+*.o
+*.obj
+*.lo
+*.slo
+*.ko
+*.a
+*.la
+*.lai
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.out
+*.app
+*.d
+*.gch
+*.pch
+*.pcm
+
+# Coverage, profiling, and crash dumps
+*.gcno
+*.gcda
+*.gcov
+*.profraw
+*.profdata
+gmon.out
+callgrind.out.*
+massif.out.*
+core
+core.*
+vgcore.*
+
+# ==============================================================================
+# CMake & Ninja
+# ==============================================================================
+build/
+build-*/
+cmake-build-*/
+out/
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+Testing/
+cmake_install.cmake
+install_manifest.txt
+CTestTestfile.cmake
+CPackConfig.cmake
+CPackSourceConfig.cmake
+compile_commands.json
+CMakeUserPresets.json
+.ninja_deps
+.ninja_log
+build.ninja
+rules.ninja
+
+# ==============================================================================
+# GNU Autotools (rcssserver / librcsc / helios-base bootstrap & configure)
+# ==============================================================================
+# Ignore generated Makefiles in subdirectories while preserving a root task Makefile
+**/Makefile
+!/Makefile
+Makefile.in
+aclocal.m4
+autom4te.cache/
+autoscan.log
+ar-lib
+compile
+config.guess
+config.h
+config.h.in
+config.h.in~
+config.log
+config.status
+config.sub
+configure
+configure~
+depcomp
+install-sh
+libtool
+ltmain.sh
+missing
+stamp-h1
+test-driver
+ylwrap
+.deps/
+.libs/
+
+# ==============================================================================
+# RoboCup 2D Soccer Simulation Logs & Runtime Outputs
+# ==============================================================================
+*.rcg
+*.rcg.gz
+*.rcl
+*.rcl.gz
+*.rpl
+*.rpl.gz
+*.dcl
+*.dcl.gz
+incomplete.rcg*
+incomplete.rcl*
+logs/
+*.log
+
+# ==============================================================================
+# Packaging, Archives & Build Caches
+# ==============================================================================
+dist/
+packages/
+*.tar.gz
+*.tgz
+*.zip
+.ccache/
+
+# ==============================================================================
+# Docker & Local Environment Overrides
+# ==============================================================================
+.env
+.env.*
+!.env.example
+docker-compose.override.yml
+compose.override.yml
+
+# ==============================================================================
+# Editors, IDEs & OS Files
+# ==============================================================================
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/*.code-snippets
+.idea/
+*.iml
+.clangd/
+.cache/
+.ccls-cache/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.tmp
+*.bak
+*.swp
+*.swo
+*~

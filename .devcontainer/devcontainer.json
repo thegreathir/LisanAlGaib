@@ -1,0 +1,33 @@
+{
+  "name": "LisanAlGaib",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "init": true,
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {
+      "version": "latest",
+      "moby": false,
+      "dockerDashComposeVersion": "v2",
+      "installDockerBuildx": true
+    }
+  },
+  "remoteUser": "vscode",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-vscode.cpptools",
+        "ms-vscode.cmake-tools",
+        "twxs.cmake",
+        "openai.chatgpt",
+        "google.google-antigravity"
+      ],
+      "settings": {
+        "C_Cpp.default.cppStandard": "c++20",
+        "C_Cpp.default.compilerPath": "/usr/bin/g++",
+        "cmake.configureOnOpen": false
+      }
+    }
+  }
+}
