@@ -1,0 +1,367 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b8c361d..109243f 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1,4 +1,8 @@
+-cmake_minimum_required(VERSION 3.5.1)
++cmake_minimum_required(VERSION 3.16)
++
++if(POLICY CMP0167)
++  cmake_policy(SET CMP0167 NEW)
++endif()
+ 
+ project(RCSSServer VERSION 19.0.0)
+ 
+@@ -18,10 +22,10 @@ if(ZLIB_FOUND)
+ endif()
+ find_package(BISON REQUIRED)
+ find_package(FLEX REQUIRED)
+-#find_package(Boost COMPONENTS system filesystem REQUIRED)
+-find_package(Boost 1.44.0 COMPONENTS system REQUIRED)
++find_package(Boost 1.70 CONFIG REQUIRED)
+ 
+ include(GNUInstallDirs)
++include(CMakePackageConfigHelpers)
+ include(CheckIncludeFileCXX)
+ 
+ check_include_file_cxx("sys/socket.h" HAVE_SYS_SOCKET_H)
+@@ -38,3 +42,28 @@ configure_file(${CMAKE_CURRENT_SOURCE_DIR}/config.h.cmake config.h)
+ 
+ add_subdirectory(rcss)
+ add_subdirectory(src)
++
++set(RCSSSERVER_CONFIG_INSTALL_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/rcssserver")
++
++install(EXPORT rcssserverTargets
++  NAMESPACE rcssserver::
++  DESTINATION "${RCSSSERVER_CONFIG_INSTALL_DIR}"
++)
++
++configure_package_config_file(
++  ${CMAKE_CURRENT_SOURCE_DIR}/cmake/rcssserverConfig.cmake.in
++  ${CMAKE_CURRENT_BINARY_DIR}/rcssserverConfig.cmake
++  INSTALL_DESTINATION "${RCSSSERVER_CONFIG_INSTALL_DIR}"
++)
++
++write_basic_package_version_file(
++  ${CMAKE_CURRENT_BINARY_DIR}/rcssserverConfigVersion.cmake
++  VERSION ${PROJECT_VERSION}
++  COMPATIBILITY SameMajorVersion
++)
++
++install(FILES
++  ${CMAKE_CURRENT_BINARY_DIR}/rcssserverConfig.cmake
++  ${CMAKE_CURRENT_BINARY_DIR}/rcssserverConfigVersion.cmake
++  DESTINATION "${RCSSSERVER_CONFIG_INSTALL_DIR}"
++)
+diff --git a/cmake/rcssserverConfig.cmake.in b/cmake/rcssserverConfig.cmake.in
+new file mode 100644
+index 0000000..bddd881
+--- /dev/null
++++ b/cmake/rcssserverConfig.cmake.in
+@@ -0,0 +1,9 @@
++@PACKAGE_INIT@
++
++include(CMakeFindDependencyMacro)
++find_dependency(ZLIB)
++find_dependency(Boost 1.70 CONFIG)
++
++include("${CMAKE_CURRENT_LIST_DIR}/rcssserverTargets.cmake")
++
++check_required_components(rcssserver)
+diff --git a/rcss/CMakeLists.txt b/rcss/CMakeLists.txt
+index ea4044c..80037a6 100644
+--- a/rcss/CMakeLists.txt
++++ b/rcss/CMakeLists.txt
+@@ -6,32 +6,24 @@ add_subdirectory(clang)
+ add_library(RCSSBase INTERFACE)
+ add_library(RCSS::Base ALIAS RCSSBase)
+ 
++set_target_properties(RCSSBase PROPERTIES EXPORT_NAME rcssbase)
++
+ target_compile_definitions(RCSSBase
+   INTERFACE
+-    HAVE_CONFIG_H
++    $<BUILD_INTERFACE:HAVE_CONFIG_H>
+ )
+ 
+ target_include_directories(RCSSBase
+   INTERFACE
+-    ${PROJECT_SOURCE_DIR}
+-    ${PROJECT_BINARY_DIR}
++    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
++    $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}>
++    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+ )
+ 
+-#set_property(TARGET RCSSBase PROPERTY
+-#  PUBLIC_HEADER
+-#    factory.hpp
+-#    parser.h
+-#)
+-
+-target_link_libraries(RCSSBase
+-  INTERFACE
+-#    Boost::filesystem
++install(TARGETS RCSSBase
++  EXPORT rcssserverTargets
+ )
+ 
+-#install(TARGETS RCSSBase
+-#    PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/rcssbase
+-#)
+-
+ install(FILES
+   factory.hpp
+   parser.h
+diff --git a/rcss/clang/CMakeLists.txt b/rcss/clang/CMakeLists.txt
+index 31169b6..89ade28 100644
+--- a/rcss/clang/CMakeLists.txt
++++ b/rcss/clang/CMakeLists.txt
+@@ -20,7 +20,7 @@ add_custom_command(
+   MAIN_DEPENDENCY "${CMAKE_CURRENT_BINARY_DIR}/raw_coach_lang_tok.cpp"
+ )
+ 
+-add_library(RCSSCLangParser SHARED
++add_library(RCSSCLangParser
+   clangbuilder.cpp
+   clangmsgbuilder.cpp
+   clangparser.cpp
+@@ -54,14 +54,16 @@ target_link_libraries(RCSSCLangParser
+   )
+ 
+ target_compile_definitions(RCSSCLangParser
+-  PUBLIC
++  PRIVATE
+      HAVE_CONFIG_H
+   )
+ 
+ target_include_directories(RCSSCLangParser
+   PUBLIC
+-    ${PROJECT_SOURCE_DIR}
+-    ${PROJECT_BINARY_DIR}
++    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
++    $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}>
++    $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>
++    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+ 	)
+ 
+ target_compile_options(RCSSCLangParser
+@@ -71,9 +73,10 @@ target_compile_options(RCSSCLangParser
+ 
+ set_target_properties(RCSSCLangParser
+   PROPERTIES
++    EXPORT_NAME rcssclangparser
+     SOVERSION 18
+     VERSION 18.0.0
+-    LIBRARY_OUTPUT_NAME "rcssclangparser"
++    OUTPUT_NAME "rcssclangparser"
+ )
+ 
+ 
+@@ -104,6 +107,8 @@ set_property(TARGET RCSSCLangParser PROPERTY
+ )
+ 
+ install(TARGETS RCSSCLangParser
++  EXPORT rcssserverTargets
++  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+   RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+     COMPONENT Libraries
+diff --git a/rcss/conf/CMakeLists.txt b/rcss/conf/CMakeLists.txt
+index 1d5c387..b9ece09 100644
+--- a/rcss/conf/CMakeLists.txt
++++ b/rcss/conf/CMakeLists.txt
+@@ -1,4 +1,4 @@
+-add_library(RCSSConfParser SHARED
++add_library(RCSSConfParser
+     parser.cpp
+     builder.cpp
+     statushandler.cpp
+@@ -9,21 +9,20 @@ add_library(RCSSConfParser SHARED
+ add_library(RCSS::ConfParser ALIAS RCSSConfParser)
+ 
+ target_link_libraries(RCSSConfParser
+-  PUBLIC
+-#    Boost::filesystem
+   PRIVATE
+     Boost::boost
+ )
+ 
+ target_compile_definitions(RCSSConfParser
+-  PUBLIC
++  PRIVATE
+     HAVE_CONFIG_H
+ )
+ 
+ target_include_directories(RCSSConfParser
+   PUBLIC
+-    ${PROJECT_SOURCE_DIR}
+-    ${PROJECT_BINARY_DIR}
++    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
++    $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}>
++    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+ )
+ 
+ target_compile_options(RCSSConfParser
+@@ -33,9 +32,10 @@ target_compile_options(RCSSConfParser
+ 
+ set_target_properties(RCSSConfParser
+   PROPERTIES
++    EXPORT_NAME rcssconfparser
+     SOVERSION 18
+     VERSION 18.0.0
+-    LIBRARY_OUTPUT_NAME "rcssconfparser"
++    OUTPUT_NAME "rcssconfparser"
+ )
+ 
+ set_property(TARGET RCSSConfParser PROPERTY
+@@ -49,8 +49,11 @@ set_property(TARGET RCSSConfParser PROPERTY
+ )
+ 
+ install(TARGETS RCSSConfParser
++  EXPORT rcssserverTargets
++  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+     COMPONENT Libraries
+     PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE
++  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+   PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/rcss/conf
+ )
+diff --git a/rcss/gzip/CMakeLists.txt b/rcss/gzip/CMakeLists.txt
+index c32771a..dd533db 100644
+--- a/rcss/gzip/CMakeLists.txt
++++ b/rcss/gzip/CMakeLists.txt
+@@ -1,18 +1,19 @@
+-add_library(RCSSGZ SHARED
++add_library(RCSSGZ
+     gzfstream.cpp
+     gzstream.cpp
+ )
+ add_library(RCSS::GZ ALIAS RCSSGZ)
+ 
+ target_compile_definitions(RCSSGZ
+-  PUBLIC
++  PRIVATE
+     HAVE_CONFIG_H
+ )
+ 
+ target_include_directories(RCSSGZ
+   PUBLIC
+-    ${PROJECT_SOURCE_DIR}
+-    ${PROJECT_BINARY_DIR}
++    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
++    $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}>
++    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+ )
+ 
+ target_compile_options(RCSSGZ
+@@ -22,9 +23,10 @@ target_compile_options(RCSSGZ
+ 
+ set_target_properties(RCSSGZ
+   PROPERTIES
++    EXPORT_NAME rcssgz
+     SOVERSION 1
+     VERSION 1.0.0
+-    LIBRARY_OUTPUT_NAME "rcssgz"
++    OUTPUT_NAME "rcssgz"
+ )
+ 
+ set_property(TARGET RCSSGZ PROPERTY
+@@ -39,8 +41,11 @@ target_link_libraries(RCSSGZ
+ )
+ 
+ install(TARGETS RCSSGZ
++  EXPORT rcssserverTargets
++  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+     COMPONENT Libraries
+     PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE
++  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+   PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/rcss/gzip
+ )
+diff --git a/rcss/net/CMakeLists.txt b/rcss/net/CMakeLists.txt
+index 7be6084..8a59f30 100644
+--- a/rcss/net/CMakeLists.txt
++++ b/rcss/net/CMakeLists.txt
+@@ -1,4 +1,4 @@
+-add_library(RCSSNet SHARED
++add_library(RCSSNet
+     addr.cpp
+     socket.cpp
+     socketstreambuf.cpp
+@@ -11,14 +11,15 @@ add_library(RCSSNet SHARED
+ add_library(RCSS::Net ALIAS RCSSNet)
+ 
+ target_compile_definitions(RCSSNet
+-  PUBLIC
++  PRIVATE
+     HAVE_CONFIG_H
+ )
+ 
+ target_include_directories(RCSSNet
+   PUBLIC
+-    ${PROJECT_SOURCE_DIR}
+-    ${PROJECT_BINARY_DIR}
++    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
++    $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}>
++    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+ )
+ 
+ target_compile_options(RCSSNet
+@@ -28,9 +29,10 @@ target_compile_options(RCSSNet
+ 
+ set_target_properties(RCSSNet
+   PROPERTIES
++    EXPORT_NAME rcssnet
+     SOVERSION 1
+     VERSION 1.0.1
+-    LIBRARY_OUTPUT_NAME "rcssnet"
++    OUTPUT_NAME "rcssnet"
+ )
+ 
+ set_property(TARGET RCSSNet PROPERTY
+@@ -46,8 +48,11 @@ set_property(TARGET RCSSNet PROPERTY
+ )
+ 
+ install(TARGETS RCSSNet
++  EXPORT rcssserverTargets
++  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+     COMPONENT Libraries
+     PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE
++  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+   PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/rcss/net
+ )
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 91ed558..026e430 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -126,18 +126,23 @@ target_link_libraries(RCSSClient
+     ZLIB::ZLIB
+ )
+ 
++target_compile_definitions(RCSSClient
++  PRIVATE
++    HAVE_CONFIG_H
++)
++
+ set_target_properties(RCSSClient
+   PROPERTIES
+     RUNTIME_OUTPUT_NAME "rcssclient"
+     RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}
+ )
+ 
+-set(prefix ${CMAKE_INSTALL_PREFIX})
+-set(exec_prefix ${CMAKE_INSTALL_PREFIX})
+-set(libdir ${CMAKE_INSTALL_FULL_LIBDIR})
++set(prefix "")
++set(exec_prefix "")
++set(libdir "")
+ configure_file(rcsoccersim.in rcsoccersim @ONLY)
+ 
+-install(TARGETS RCSSServer
++install(TARGETS RCSSServer RCSSClient
+   RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+     COMPONENT Libraries

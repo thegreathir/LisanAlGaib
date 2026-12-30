@@ -1,0 +1,13 @@
+rcssserver provides CMake targets:
+
+    find_package(rcssserver CONFIG REQUIRED)
+    target_link_libraries(main PRIVATE
+        rcssserver::rcssbase
+        rcssserver::rcssnet
+        rcssserver::rcssconfparser
+        rcssserver::rcssgz
+        rcssserver::rcssclangparser
+    )
+
+Binaries are installed under tools/rcssserver/:
+    rcssserver, rcssclient, rcsoccersim

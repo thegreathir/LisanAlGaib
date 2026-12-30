@@ -1,0 +1,12 @@
+helios-base provides CMake targets:
+
+    find_package(helios-base CONFIG REQUIRED)
+    target_link_libraries(main PRIVATE
+        helios-base::player
+        helios-base::coach
+        helios-base::trainer
+    )
+
+Agent binaries, launcher scripts, configs, and formations are installed under tools/helios-base/:
+    sample_player, sample_coach, sample_trainer, start.sh, keepaway.sh, train.sh,
+    player.conf, coach.conf, formations-dt/, formations-keeper/, formations-taker/

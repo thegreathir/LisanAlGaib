@@ -1,0 +1,329 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 529814b..ecebccb 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -82,8 +82,26 @@ else()
+ endif()
+ 
+ # the directory of the librcsc library, for LD_LIBRARY_PATH in start.sh etc.
+-get_target_property(_helios_base_librcsc_lib librcsc::rcsc LOCATION)
+-get_filename_component(LIBRCSC_LIBDIR "${_helios_base_librcsc_lib}" DIRECTORY)
++option(HELIOS_BASE_EMBED_LIBRCSC_LIBDIR "Embed librcsc libdir into start scripts" ON)
++get_target_property(_helios_base_librcsc_type librcsc::rcsc TYPE)
++set(_helios_base_librcsc_lib "")
++if(HELIOS_BASE_EMBED_LIBRCSC_LIBDIR AND NOT _helios_base_librcsc_type STREQUAL "STATIC_LIBRARY")
++  foreach(_prop IN ITEMS IMPORTED_LOCATION_RELEASE IMPORTED_LOCATION_DEBUG IMPORTED_LOCATION)
++    get_target_property(_cand librcsc::rcsc ${_prop})
++    if(_cand AND NOT _cand MATCHES "NOTFOUND")
++      set(_helios_base_librcsc_lib "${_cand}")
++      break()
++    endif()
++  endforeach()
++endif()
++if(_helios_base_librcsc_lib)
++  get_filename_component(LIBRCSC_LIBDIR "${_helios_base_librcsc_lib}" DIRECTORY)
++else()
++  set(LIBRCSC_LIBDIR "")
++endif()
++
++include(GNUInstallDirs)
++include(CMakePackageConfigHelpers)
+ 
+ # config.h is generated only in the build directory. The top of the source
+ # tree is not added to the include paths, so that config.h made there by the
+@@ -125,6 +143,28 @@ message(STATUS "  BUILD_TYPE=${CMAKE_BUILD_TYPE}")
+ # sub directories
+ add_subdirectory(src)
+ 
++# CMake package configuration files (lib/cmake/helios-base)
++set(HELIOS_BASE_CONFIG_INSTALL_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/helios-base")
++install(EXPORT helios-baseTargets
++  NAMESPACE helios-base::
++  DESTINATION "${HELIOS_BASE_CONFIG_INSTALL_DIR}"
++)
++configure_package_config_file(
++  ${PROJECT_SOURCE_DIR}/cmake/helios-baseConfig.cmake.in
++  ${PROJECT_BINARY_DIR}/helios-baseConfig.cmake
++  INSTALL_DESTINATION "${HELIOS_BASE_CONFIG_INSTALL_DIR}"
++)
++write_basic_package_version_file(
++  ${PROJECT_BINARY_DIR}/helios-baseConfigVersion.cmake
++  VERSION ${PROJECT_VERSION}
++  COMPATIBILITY AnyNewerVersion
++)
++install(FILES
++  ${PROJECT_BINARY_DIR}/helios-baseConfig.cmake
++  ${PROJECT_BINARY_DIR}/helios-baseConfigVersion.cmake
++  DESTINATION "${HELIOS_BASE_CONFIG_INSTALL_DIR}"
++)
++
+ # tests (docs/plan/2026-12-21-00_cxx20-cmake.md S13)
+ option(BUILD_TESTING "Build the tests" ON)
+ if(BUILD_TESTING)
+diff --git a/cmake/helios-baseConfig.cmake.in b/cmake/helios-baseConfig.cmake.in
+new file mode 100644
+index 0000000..1330e7e
+--- /dev/null
++++ b/cmake/helios-baseConfig.cmake.in
+@@ -0,0 +1,8 @@
++@PACKAGE_INIT@
++
++include(CMakeFindDependencyMacro)
++find_dependency(librcsc 20261229.01 CONFIG)
++
++include("${CMAKE_CURRENT_LIST_DIR}/helios-baseTargets.cmake")
++
++check_required_components(helios-base)
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 2770e58..eee61f6 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -87,3 +87,25 @@ foreach(name IN LISTS HELIOS_BASE_RUN_LINKS)
+   endif()
+   file(CREATE_LINK ${_helios_base_target} ${_helios_base_link} SYMBOLIC)
+ endforeach()
++
++# Install runtime scripts, configuration files, and formations
++set(HELIOS_BASE_RUNTIME_INSTALL_DIR "${CMAKE_INSTALL_DATADIR}/helios-base/runtime")
++install(PROGRAMS
++  ${PROJECT_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/start.sh
++  ${PROJECT_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/keepaway.sh
++  ${PROJECT_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/train.sh
++  ${CMAKE_CURRENT_SOURCE_DIR}/start-debug.sh
++  ${CMAKE_CURRENT_SOURCE_DIR}/start-offline.sh
++  DESTINATION "${HELIOS_BASE_RUNTIME_INSTALL_DIR}"
++)
++install(FILES
++  ${CMAKE_CURRENT_SOURCE_DIR}/player.conf
++  ${CMAKE_CURRENT_SOURCE_DIR}/coach.conf
++  DESTINATION "${HELIOS_BASE_RUNTIME_INSTALL_DIR}"
++)
++install(DIRECTORY
++  ${CMAKE_CURRENT_SOURCE_DIR}/formations-dt
++  ${CMAKE_CURRENT_SOURCE_DIR}/formations-keeper
++  ${CMAKE_CURRENT_SOURCE_DIR}/formations-taker
++  DESTINATION "${HELIOS_BASE_RUNTIME_INSTALL_DIR}"
++)
+diff --git a/src/coach/CMakeLists.txt b/src/coach/CMakeLists.txt
+index 445f136..90c1d7e 100644
+--- a/src/coach/CMakeLists.txt
++++ b/src/coach/CMakeLists.txt
+@@ -1,19 +1,40 @@
+-add_executable(sample_coach
++add_library(helios_base_coach
+   sample_freeform_message.cpp
+   sample_coach.cpp
+-  main_coach.cpp
+   )
+ 
+-target_include_directories(sample_coach
++add_library(helios-base::coach ALIAS helios_base_coach)
++
++set_target_properties(helios_base_coach
++  PROPERTIES
++    EXPORT_NAME coach
++    OUTPUT_NAME "helios_base_coach"
++  )
++
++target_include_directories(helios_base_coach
++  PUBLIC
++    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
++    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/coach>
++    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/helios-base/coach>
++  )
++
++target_link_libraries(helios_base_coach
++  PUBLIC
++    librcsc::rcsc
+   PRIVATE
+-    ${PROJECT_SOURCE_DIR}/src
+-    ${PROJECT_SOURCE_DIR}/src/coach
++    $<BUILD_INTERFACE:helios_base_config>
++  )
++
++helios_base_target_warnings(helios_base_coach)
++
++add_executable(sample_coach
++  main_coach.cpp
+   )
+ 
+ target_link_libraries(sample_coach
+   PRIVATE
++    helios_base_coach
+     helios_base_config
+-    librcsc::rcsc
+   )
+ 
+ helios_base_target_warnings(sample_coach)
+@@ -22,3 +43,19 @@ set_target_properties(sample_coach
+   PROPERTIES
+   RUNTIME_OUTPUT_DIRECTORY ${HELIOS_BASE_RUN_DIR}
+   )
++
++install(TARGETS helios_base_coach
++  EXPORT helios-baseTargets
++  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
++  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
++  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
++  )
++
++install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/
++  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/helios-base/coach
++  FILES_MATCHING PATTERN "*.h"
++  )
++
++install(TARGETS sample_coach
++  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
++  )
+diff --git a/src/player/CMakeLists.txt b/src/player/CMakeLists.txt
+index 47872ef..fe88ec9 100644
+--- a/src/player/CMakeLists.txt
++++ b/src/player/CMakeLists.txt
+@@ -1,4 +1,4 @@
+-add_executable(sample_player
++add_library(helios_base_player
+   basic_actions/basic_actions.cpp
+   basic_actions/bhv_before_kick_off.cpp
+   basic_actions/bhv_emergency.cpp
+@@ -103,21 +103,44 @@ add_executable(sample_player
+   sample_freeform_message_parser.cpp
+   sample_player.cpp
+   strategy.cpp
+-  main_player.cpp
+   )
+ 
+-target_include_directories(sample_player
++add_library(helios-base::player ALIAS helios_base_player)
++
++set_target_properties(helios_base_player
++  PROPERTIES
++    EXPORT_NAME player
++    OUTPUT_NAME "helios_base_player"
++  )
++
++target_include_directories(helios_base_player
++  PUBLIC
++    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
++    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/player>
++    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/player/planner>
++    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/player/setplay>
++    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/helios-base/player>
++    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/helios-base/player/planner>
++    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/helios-base/player/setplay>
++  )
++
++target_link_libraries(helios_base_player
++  PUBLIC
++    librcsc::rcsc
+   PRIVATE
+-    ${PROJECT_SOURCE_DIR}/src
+-    ${PROJECT_SOURCE_DIR}/src/player
+-    ${PROJECT_SOURCE_DIR}/src/player/planner
+-    ${PROJECT_SOURCE_DIR}/src/player/setplay
++    $<BUILD_INTERFACE:helios_base_config>
++  )
++
++helios_base_target_warnings(helios_base_player)
++
++add_executable(sample_player
++  main_player.cpp
+   )
+ 
+ target_link_libraries(sample_player
+   PRIVATE
++    helios_base_player
+     helios_base_config
+-    librcsc::rcsc
+   )
+ 
+ helios_base_target_warnings(sample_player)
+@@ -126,3 +149,19 @@ set_target_properties(sample_player
+   PROPERTIES
+   RUNTIME_OUTPUT_DIRECTORY ${HELIOS_BASE_RUN_DIR}
+   )
++
++install(TARGETS helios_base_player
++  EXPORT helios-baseTargets
++  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
++  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
++  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
++  )
++
++install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/
++  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/helios-base/player
++  FILES_MATCHING PATTERN "*.h"
++  )
++
++install(TARGETS sample_player
++  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
++  )
+diff --git a/src/trainer/CMakeLists.txt b/src/trainer/CMakeLists.txt
+index c0db677..7594d78 100644
+--- a/src/trainer/CMakeLists.txt
++++ b/src/trainer/CMakeLists.txt
+@@ -1,18 +1,39 @@
+-add_executable(sample_trainer
++add_library(helios_base_trainer
+   sample_trainer.cpp
+-  main_trainer.cpp
+   )
+ 
+-target_include_directories(sample_trainer
++add_library(helios-base::trainer ALIAS helios_base_trainer)
++
++set_target_properties(helios_base_trainer
++  PROPERTIES
++    EXPORT_NAME trainer
++    OUTPUT_NAME "helios_base_trainer"
++  )
++
++target_include_directories(helios_base_trainer
++  PUBLIC
++    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
++    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/trainer>
++    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/helios-base/trainer>
++  )
++
++target_link_libraries(helios_base_trainer
++  PUBLIC
++    librcsc::rcsc
+   PRIVATE
+-    ${PROJECT_SOURCE_DIR}/src
+-    ${PROJECT_SOURCE_DIR}/src/trainer
++    $<BUILD_INTERFACE:helios_base_config>
++  )
++
++helios_base_target_warnings(helios_base_trainer)
++
++add_executable(sample_trainer
++  main_trainer.cpp
+   )
+ 
+ target_link_libraries(sample_trainer
+   PRIVATE
++    helios_base_trainer
+     helios_base_config
+-    librcsc::rcsc
+   )
+ 
+ helios_base_target_warnings(sample_trainer)
+@@ -21,3 +42,19 @@ set_target_properties(sample_trainer
+   PROPERTIES
+   RUNTIME_OUTPUT_DIRECTORY ${HELIOS_BASE_RUN_DIR}
+   )
++
++install(TARGETS helios_base_trainer
++  EXPORT helios-baseTargets
++  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
++  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
++  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
++  )
++
++install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/
++  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/helios-base/trainer
++  FILES_MATCHING PATTERN "*.h"
++  )
++
++install(TARGETS sample_trainer
++  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
++  )

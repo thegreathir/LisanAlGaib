@@ -19,6 +19,7 @@ RUN apt-get update \
         ninja-build \
         ccache \
         flex \
+        libfl-dev \
         bison \
         curl \
         zip \
@@ -32,6 +33,8 @@ RUN apt-get update \
         libcppunit-dev \
         procps \
         iproute2 \
+        patchelf \
+        git-lfs \
     && apt-get autoremove -y \
     && apt-get clean -y \
     && rm -rf /var/lib/apt/lists/*

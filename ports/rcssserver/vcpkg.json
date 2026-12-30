@@ -1,0 +1,23 @@
+{
+  "name": "rcssserver",
+  "version-semver": "19.0.0",
+  "description": "RoboCup Soccer Simulator Server (2D Soccer Simulation League)",
+  "homepage": "https://github.com/rcsoccersim/rcssserver",
+  "license": "LGPL-3.0-or-later",
+  "supports": "!windows",
+  "dependencies": [
+    "boost-any",
+    "boost-cmake",
+    "boost-headers",
+    "boost-spirit",
+    "zlib",
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    },
+    {
+      "name": "vcpkg-cmake-config",
+      "host": true
+    }
+  ]
+}

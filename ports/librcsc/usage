@@ -1,0 +1,8 @@
+librcsc provides CMake targets:
+
+    find_package(librcsc CONFIG REQUIRED)
+    target_link_libraries(main PRIVATE librcsc::rcsc)
+
+CLI tools are installed under tools/librcsc/:
+    rcg2csv, rcg2txt, rcgrenameteam, rcgresultprinter, rcgreverse,
+    rcgvalidator, rcgverconv, rcgversion, rclmscheduler, rclmtableprinter

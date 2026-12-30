@@ -1,0 +1,88 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index d828194..ee9964c 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -97,15 +97,28 @@ endif()
+ find_package(Threads REQUIRED)
+ 
+ # libdeflate (optional): decompresses gzip files faster than zlib (rcsc::gzread_file()).
+-# find_path/find_library are used, because older distributions (e.g. Ubuntu 22.04)
+-# do not provide the CMake package of libdeflate.
++# Prefer libdeflate's CMake config package (e.g. from vcpkg) for relocatable exports,
++# falling back to find_path/find_library on older distributions (e.g. Ubuntu 22.04).
+ option(ENABLE_LIBDEFLATE "Use libdeflate to decompress gzip files, if it is found" ON)
+ set(HAVE_LIBDEFLATE FALSE)
++set(LIBRCSC_HAVE_LIBDEFLATE_CONFIG FALSE)
+ if(ENABLE_LIBDEFLATE)
+-  find_path(LIBDEFLATE_INCLUDE_DIR libdeflate.h)
+-  find_library(LIBDEFLATE_LIBRARY NAMES deflate libdeflate)
+-  if(LIBDEFLATE_INCLUDE_DIR AND LIBDEFLATE_LIBRARY)
++  find_package(libdeflate CONFIG QUIET)
++  if(TARGET libdeflate::libdeflate_shared OR TARGET libdeflate::libdeflate_static)
+     set(HAVE_LIBDEFLATE TRUE)
++    set(LIBRCSC_HAVE_LIBDEFLATE_CONFIG TRUE)
++    if(TARGET libdeflate::libdeflate_shared)
++      set(LIBDEFLATE_TARGET libdeflate::libdeflate_shared)
++    else()
++      set(LIBDEFLATE_TARGET libdeflate::libdeflate_static)
++    endif()
++    set(LIBDEFLATE_LIBRARY "${LIBDEFLATE_TARGET}")
++  else()
++    find_path(LIBDEFLATE_INCLUDE_DIR libdeflate.h)
++    find_library(LIBDEFLATE_LIBRARY NAMES deflate libdeflate)
++    if(LIBDEFLATE_INCLUDE_DIR AND LIBDEFLATE_LIBRARY)
++      set(HAVE_LIBDEFLATE TRUE)
++    endif()
+   endif()
+ endif()
+ 
+diff --git a/cmake/librcscConfig.cmake.in b/cmake/librcscConfig.cmake.in
+index 431ba8f..b14fab6 100644
+--- a/cmake/librcscConfig.cmake.in
++++ b/cmake/librcscConfig.cmake.in
+@@ -22,6 +22,15 @@
+ 
+ @PACKAGE_INIT@
+ 
++include(CMakeFindDependencyMacro)
++find_dependency(Threads)
++if("@HAVE_LIBZ@")
++  find_dependency(ZLIB)
++endif()
++if("@LIBRCSC_HAVE_LIBDEFLATE_CONFIG@")
++  find_dependency(libdeflate CONFIG)
++endif()
++
+ include("${CMAKE_CURRENT_LIST_DIR}/librcscTargets.cmake")
+ 
+ check_required_components(librcsc)
+diff --git a/rcsc/CMakeLists.txt b/rcsc/CMakeLists.txt
+index e0080d5..fb9cdc8 100644
+--- a/rcsc/CMakeLists.txt
++++ b/rcsc/CMakeLists.txt
+@@ -18,7 +18,7 @@ add_subdirectory(player)
+ add_subdirectory(coach)
+ add_subdirectory(trainer)
+ 
+-add_library(rcsc SHARED
++add_library(rcsc
+   $<TARGET_OBJECTS:rcsc_util>
+   $<TARGET_OBJECTS:rcsc_geom>
+   $<TARGET_OBJECTS:rcsc_gz>
+diff --git a/rcsc/gz/CMakeLists.txt b/rcsc/gz/CMakeLists.txt
+index 06c7c41..a099272 100644
+--- a/rcsc/gz/CMakeLists.txt
++++ b/rcsc/gz/CMakeLists.txt
+@@ -11,7 +11,11 @@ if(ZLIB_FOUND)
+ endif()
+ # libdeflate is used only in gzread_file.cpp (the public headers do not include libdeflate.h)
+ if(HAVE_LIBDEFLATE)
+-  target_include_directories(rcsc_gz PRIVATE ${LIBDEFLATE_INCLUDE_DIR})
++  if(LIBRCSC_HAVE_LIBDEFLATE_CONFIG)
++    target_link_libraries(rcsc_gz PRIVATE ${LIBDEFLATE_TARGET})
++  else()
++    target_include_directories(rcsc_gz PRIVATE ${LIBDEFLATE_INCLUDE_DIR})
++  endif()
+ endif()
+ 
+ install(FILES
