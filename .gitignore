@@ -58,6 +58,13 @@ build.ninja
 rules.ninja
 
 # ==============================================================================
+# vcpkg
+# ==============================================================================
+vcpkg_installed/
+vcpkg-artifacts/
+.vcpkg/
+
+# ==============================================================================
 # GNU Autotools (rcssserver / librcsc / helios-base bootstrap & configure)
 # ==============================================================================
 # Ignore generated Makefiles in subdirectories while preserving a root task Makefile
