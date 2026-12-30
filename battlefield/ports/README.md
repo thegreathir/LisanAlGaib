@@ -1,6 +1,8 @@
 # Overlay Ports (`rcssserver`, `librcsc`, `helios-base`)
 
-These vcpkg overlay ports pin the RoboCup 2027 Soccer Simulation 2D software stack and track all local modifications as patch files under `ports/<port>/patches/`.
+These vcpkg overlay ports pin the RoboCup 2027 Soccer Simulation 2D software stack and track all local modifications as patch files under `battlefield/ports/<port>/patches/`.
+
+All patches must also be recorded in [`docs/PATCH_LEDGER.md`](../../docs/PATCH_LEDGER.md) with their category (`build-only`, `D-reference`, or `isolation`) and stock-label impact.
 
 ## Pinned Upstream Versions
 
@@ -18,7 +20,7 @@ These vcpkg overlay ports pin the RoboCup 2027 Soccer Simulation 2D software sta
    ```
 2. Apply existing patches in order:
    ```bash
-   for p in /workspaces/LisanAlGaib/ports/<port>/patches/*.patch; do
+   for p in /workspaces/LisanAlGaib/battlefield/ports/<port>/patches/*.patch; do
      git apply "$p"
    done
    git add -A && git commit -m "existing patches"
@@ -26,10 +28,11 @@ These vcpkg overlay ports pin the RoboCup 2027 Soccer Simulation 2D software sta
 3. Make your changes and export them as a new numbered patch:
    ```bash
    git add -N <any-new-files>
-   git diff > /workspaces/LisanAlGaib/ports/<port>/patches/0002-describe-change.patch
+   git diff > /workspaces/LisanAlGaib/battlefield/ports/<port>/patches/0002-describe-change.patch
    ```
-4. Add the patch to the `PATCHES` list in `ports/<port>/portfile.cmake` and bump `"port-version"` in `ports/<port>/vcpkg.json` so vcpkg invalidates its binary cache and rebuilds the port.
-5. Re-configure and rebuild:
+4. Add the patch to the `PATCHES` list in `battlefield/ports/<port>/portfile.cmake`, bump `"port-version"` in `battlefield/ports/<port>/vcpkg.json` so vcpkg invalidates its binary cache and rebuilds the port, and add an entry to `docs/PATCH_LEDGER.md`.
+5. Re-configure and rebuild from `battlefield/`:
    ```bash
+   cd /workspaces/LisanAlGaib/battlefield
    cmake --preset default && cmake --build --preset default
    ```

@@ -1,0 +1,36 @@
+# Patch Ledger
+
+Living ledger of every overlay patch maintained under `battlefield/ports/<port>/patches/`.
+
+## Policy
+
+1. **Every patch must be logged here before merge**, alongside bumping `"port-version"` in `battlefield/ports/<port>/vcpkg.json` and listing it in `battlefield/ports/<port>/portfile.cmake`.
+2. **Never describe a modified server or client as stock.** Clearly separate:
+   - `build-only` — CMake/vcpkg packaging and build compatibility changes that do **not** alter simulation physics, scheduling, RNG, perception, or protocol behaviour.
+   - `D-reference` — Phase 1 changes required for the deterministic distributed reference (**D**): seed input, scripted startup/readiness, poll-isolated intake queues, canonical single-shuffle commit, silent-team enforcement, and fail-closed error handling.
+   - `isolation` — Phase 2+ changes extracting mutable static/global state into instance-owned contexts inside `namespace lisan_al_gaib`.
+   - `client-profile` — Any client modification required if silence or readiness cannot be achieved with unmodified HELIOS Base binaries (automatically disqualifies a "stock-player" claim and must be applied symmetrically to both teams).
+3. **Independent review required** for every `D-reference` and `isolation` patch so a shared bug cannot silently become the reference specification.
+4. **If D changes**, issue a new E1 profile revision and re-run full D self-comparison (`D1 = D2`) before comparing Q or T.
+
+---
+
+## Active Patches
+
+| Port | Patch File | Upstream Pin | Category | Stock-Label Impact | Summary | Reviewed By |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `rcssserver` | [`0001-vcpkg-cmake-support.patch`](../battlefield/ports/rcssserver/patches/0001-vcpkg-cmake-support.patch) | `ce870013f2c6b31b9e93774abb2822c2f346c287` (`19.0.0`) | `build-only` | Packaging/CMake only; no runtime behaviour changes intended (verify clean U baseline in Phase 0) | Updates CMake minimum/policies, Boost/zlib discovery, and install/export targets for vcpkg. | Initial port setup |
+| `librcsc` | [`0001-vcpkg-cmake-support.patch`](../battlefield/ports/librcsc/patches/0001-vcpkg-cmake-support.patch) | `a29e97a4c6cc18f231deed0d3465eab9421113e8` | `build-only` | Packaging/CMake only; no runtime behaviour changes intended (verify clean U baseline in Phase 0) | Prefers relocatable vcpkg `libdeflate` CMake config package and adjusts install/export rules. | Initial port setup |
+| `helios-base` | [`0001-expose-libraries-and-install.patch`](../battlefield/ports/helios-base/patches/0001-expose-libraries-and-install.patch) | `6fcfbf5b296d3af8bec2b5bcfe1b8d72f484cf37` | `build-only` | Packaging/CMake only; no runtime behaviour changes intended (verify clean U baseline in Phase 0) | Exposes `helios-base::{player,coach,trainer}` CMake targets, supports static `librcsc`, and installs runtime configs/formations. | Initial port setup |
+
+---
+
+## Planned Patch Groups (Not Yet Implemented)
+
+| Target Phase | Port | Planned Patch Scope | Category |
+| :--- | :--- | :--- | :--- |
+| Phase 1 | `rcssserver` | Reference-only validated seed input (`0..2,147,483,647`), reject time fallback, verify heteroplayer inheritance | `D-reference` |
+| Phase 1 | `rcssserver` | Scripted roster admission, readiness boundary, silent-team fail-closed checks | `D-reference` |
+| Phase 1 | `rcssserver` | Poll-isolated UDP intake queues, `done`-gated complete input round, single canonical seeded shuffle commit, watchdog abort | `D-reference` |
+| Phase 1 (if required) | `helios-base` / `librcsc` | Only if live readiness or UDP packet ordering cannot be verified unmodified — requires new client profile label | `client-profile` |
+| Phase 2 | `rcssserver`, `librcsc`, `helios-base` | Extract static/global/singleton state into instance-owned objects (see [`STATE_INVENTORY.md`](STATE_INVENTORY.md)) | `isolation` |
