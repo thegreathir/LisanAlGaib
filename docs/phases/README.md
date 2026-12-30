@@ -2,7 +2,7 @@
 
 Step-by-step execution roadmap implementing [`docs/SPEC.md`](../SPEC.md) inside `battlefield/` (`namespace lisan_al_gaib`) and its future Python RL training interface.
 
-> **Current status:** Pre-Phase 0 (bookkeeping & planning complete; no simulator/runtime implementation yet).
+> **Current status:** Phase 0 complete (clean **U** Docker baseline, immutable manifest, capture harness, Trace v1 schema, `parity.py` comparator & tamper tests, empty-poll repro, and live **U** diagnostics verified). Ready to begin **Phase 1**.
 
 ---
 
@@ -23,7 +23,7 @@ Step-by-step execution roadmap implementing [`docs/SPEC.md`](../SPEC.md) inside 
 
 | Phase | Document | Primary Deliverable | Hard Stop Condition | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **Phase 0** | [Baseline & Tooling](phase-0-baseline-and-tooling.md) | Clean Docker **U** build, immutable scenario manifest, capture harness, Trace v1 schema, `parity.py` comparator, empty-poll repro | Unknown effective seed, unsupported protocol, missing input, or inability to launch a clean baseline | Not Started |
+| **Phase 0** | [Baseline & Tooling](phase-0-baseline-and-tooling.md) | Clean Docker **U** build, immutable scenario manifest, capture harness, Trace v1 schema, `parity.py` comparator, empty-poll repro | Unknown effective seed, unsupported protocol, missing input, or inability to launch a clean baseline | Completed |
 | **Phase 1** | [Distributed Reference (**D**)](phase-1-distributed-reference.md) | Two matching **D** runs (`D1 == D2`) under contention, delays, and extra empty polls; silent 11v11 roster; frozen **D** image | Any dependence on receive poll count, registration race, wall-clock deadline, incomplete round, or forbidden communication | Not Started |
 | **Phase 2** | [State Isolation (UDP)](phase-2-state-isolation.md) | Exhaustive mutable-state inventory & instance-owned `lisan_al_gaib` state while retaining UDP | Any reset leak, A–B–A seed drift, cross-player state contamination, or diff vs frozen **D** | Not Started |
 | **Phase 3** | [In-Memory Text (**Q**)](phase-3-in-memory-text.md) | Single-process **Q** over memory queues preserving original protocol strings | Any protocol payload discrepancy, reset drift, or diff vs frozen **D** | Not Started |

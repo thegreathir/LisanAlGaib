@@ -1,0 +1,10 @@
+.git/
+battlefield/build/
+battlefield/build-*/
+results/
+**/__pycache__/
+*.pyc
+*.rcg
+*.rcg.gz
+*.rcl
+*.log

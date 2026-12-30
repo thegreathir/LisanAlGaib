@@ -26,6 +26,18 @@
       "cacheVariables": {
         "VCPKG_TARGET_TRIPLET": "x64-linux-dynamic"
       }
+    },
+    {
+      "name": "e1",
+      "displayName": "Linux x64 Profile E1 (vcpkg static, FP-pinned)",
+      "inherits": "default",
+      "binaryDir": "${sourceDir}/build-e1",
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "x64-linux-e1",
+        "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/triplets",
+        "CMAKE_C_FLAGS": "-fno-fast-math -ffp-contract=off",
+        "CMAKE_CXX_FLAGS": "-fno-fast-math -ffp-contract=off"
+      }
     }
   ],
   "buildPresets": [
@@ -36,6 +48,10 @@
     {
       "name": "dynamic",
       "configurePreset": "dynamic"
+    },
+    {
+      "name": "e1",
+      "configurePreset": "e1"
     }
   ]
 }

@@ -2,7 +2,7 @@
 
 **Maps to:** Milestone 0 ([`SPEC.md`](../SPEC.md) §3, §6, Appendix)
 **Runtime:** **U** (clean upstream diagnostic baseline) + Harness / Comparator
-**Status:** Not Started
+**Status:** Completed (see [`docs/reports/phase0-empty-poll.md`](../reports/phase0-empty-poll.md) and [`docs/reports/phase0-u-diagnostic.md`](../reports/phase0-u-diagnostic.md))
 
 ---
 

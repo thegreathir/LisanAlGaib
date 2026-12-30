@@ -2,7 +2,7 @@
 
 Operational specification for the E1 parity comparator, capture contract, Trace v1 binary format, failure triage procedure, and release certification matrix (distilled from [`SPEC.md`](SPEC.md) §1 and §6).
 
-> **Status:** Design contract only — not yet implemented. Target implementation begins in **Phase 0**.
+> **Status:** Implemented in **Phase 0** ([`parity.py`](../parity.py), [`harness/`](../harness/), [`docs/TRACE_V1_SCHEMA.md`](TRACE_V1_SCHEMA.md), [`tests/harness/`](../tests/harness/)).
 
 ---
 
