@@ -7,7 +7,7 @@
   "trace_schema_version": 1,
   "docker": {
     "image_tag": "lisan-al-gaib/u-baseline:phase0",
-    "image_digest": "PENDING_X86_64_REBUILD",
+    "image_digest": "sha256:85d61855a71cece987165af429c1c379002236abaa059502957628376bc94cc2",
     "base_image_digest": "sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09"
   },
   "sources": {
