@@ -48,7 +48,10 @@
       "required": ["image_tag", "image_digest", "base_image_digest"],
       "properties": {
         "image_tag": { "type": "string", "minLength": 1 },
-        "image_digest": { "type": "string" },
+        "image_digest": {
+          "type": "string",
+          "pattern": "^(sha256:[0-9a-f]{64}|PENDING_[A-Z0-9_]+)$"
+        },
         "base_image_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
       }
     },
@@ -119,7 +122,7 @@
         "os": { "type": "string" },
         "compiler": { "type": "string" },
         "cxx_stdlib": { "type": "string" },
-        "target_arch": { "type": "string" },
+        "target_arch": { "type": "string", "enum": ["x86_64", "aarch64"] },
         "required_cpu_flags": {
           "type": "array",
           "items": { "type": "string" }
@@ -154,8 +157,8 @@
         "synch_mode",
         "synch_see",
         "use_communication",
-        "allow_coaches",
-        "allow_trainers",
+        "allow_online_coaches",
+        "allow_offline_trainers",
         "allow_monitors",
         "allow_fullstate",
         "allow_debug",
@@ -165,6 +168,7 @@
         "penalty_shoot_outs",
         "server_overlay",
         "player_overlay",
+        "coach_overlay",
         "formations_dir",
         "teams",
         "expected_roster",
@@ -176,9 +180,9 @@
         "game_log_compression": { "type": "integer", "const": 0 },
         "synch_mode": { "type": "boolean" },
         "synch_see": { "type": "boolean" },
-        "use_communication": { "type": "boolean", "const": false },
-        "allow_coaches": { "type": "boolean", "const": false },
-        "allow_trainers": { "type": "boolean", "const": false },
+        "use_communication": { "type": "boolean", "const": true },
+        "allow_online_coaches": { "type": "boolean", "const": true },
+        "allow_offline_trainers": { "type": "boolean", "const": false },
         "allow_monitors": { "type": "boolean", "const": false },
         "allow_fullstate": { "type": "boolean", "const": false },
         "allow_debug": { "type": "boolean", "const": false },
@@ -204,6 +208,15 @@
             "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
           }
         },
+        "coach_overlay": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "sha256"],
+          "properties": {
+            "path": { "type": "string" },
+            "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+          }
+        },
         "formations_dir": { "type": "string" },
         "teams": {
           "type": "object",
@@ -213,20 +226,22 @@
             "L": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["name", "profile", "goalie_unum"],
+              "required": ["name", "profile", "coach_profile", "goalie_unum"],
               "properties": {
                 "name": { "type": "string", "minLength": 1 },
                 "profile": { "type": "string" },
+                "coach_profile": { "type": "string" },
                 "goalie_unum": { "type": "integer", "const": 1 }
               }
             },
             "R": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["name", "profile", "goalie_unum"],
+              "required": ["name", "profile", "coach_profile", "goalie_unum"],
               "properties": {
                 "name": { "type": "string", "minLength": 1 },
                 "profile": { "type": "string" },
+                "coach_profile": { "type": "string" },
                 "goalie_unum": { "type": "integer", "const": 1 }
               }
             }
@@ -234,9 +249,9 @@
         },
         "expected_roster": {
           "type": "array",
-          "minItems": 22,
-          "maxItems": 22,
-          "items": { "type": "string", "pattern": "^[LR](0[1-9]|1[01])$" }
+          "minItems": 24,
+          "maxItems": 24,
+          "items": { "type": "string", "pattern": "^([LR](0[1-9]|1[01])|[LR]C)$" }
         },
         "model_hashes": {
           "type": "object",

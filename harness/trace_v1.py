@@ -1,7 +1,8 @@
 """Trace v1 binary stream writer, reader, validator, and offset mapper.
 
 Implements docs/TRACE_V1_SCHEMA.md strictly in network byte order (big-endian)
-with exact IEEE-754 binary64 bit patterns and zero host timestamps.
+with exact IEEE-754 binary64 bit patterns, role-scoped enforcement (players and
+online coaches), and zero host timestamps.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ SENSE_BODY_FMT = "!iBBddddddIIIIIIIIII" + "ddI" + "BBI" + "II" + "B" + "IB"
 
 
 class TraceFormatError(ValueError):
-    """Raised on malformed, truncated, or schema-violating Trace v1 streams."""
+    """Raised on malformed, truncated, or schema/role-violating Trace v1 streams."""
 
 
 class Side(IntEnum):
@@ -54,6 +55,11 @@ class Direction(IntEnum):
         return "obs" if self is Direction.OBS else "cmd"
 
 
+class AgentRole(IntEnum):
+    PLAYER = 0
+    ONLINE_COACH = 1
+
+
 class Phase(IntEnum):
     PRE_INIT = 0
     INIT = 1
@@ -75,12 +81,15 @@ class EventKind(IntEnum):
     OBS_PLAYER_TYPE = 0x0104
     OBS_SENSE_BODY = 0x0105
     OBS_SEE = 0x0106
-    OBS_HEAR_REFEREE = 0x0107
+    OBS_HEAR = 0x0107
     OBS_THINK = 0x0108
     OBS_OK = 0x0109
     OBS_CHANGE_PLAYER_TYPE = 0x010A
     OBS_SCORE = 0x010B
     OBS_WARNING = 0x010C
+    OBS_COACH_INIT = 0x010D
+    OBS_SEE_GLOBAL = 0x010E
+    OBS_CLANG_VER = 0x010F
 
     # Commands (direction == 1)
     CMD_INIT = 0x0201
@@ -100,6 +109,15 @@ class EventKind(IntEnum):
     CMD_ATTENTIONTO = 0x020F
     CMD_DONE = 0x0210
     CMD_BYE = 0x0211
+    CMD_SAY = 0x0212
+    CMD_POINTTO = 0x0213
+    CMD_EYE = 0x0214
+    CMD_TEAM_NAMES = 0x0215
+    CMD_LOOK = 0x0216
+    CMD_CHECK_BALL = 0x0217
+    CMD_CHANGE_PLAYER_TYPE = 0x0218
+    CMD_COACH_SAY = 0x0219
+    CMD_TEAM_GRAPHIC = 0x021A
 
 
 class ParamTag(IntEnum):
@@ -117,8 +135,125 @@ class SeeObjClass(IntEnum):
     PLAYER = 4
 
 
+class SeeGlobalObjClass(IntEnum):
+    GOAL = 0
+    BALL = 1
+    PLAYER = 2
+
+
+class HearSenderKind(IntEnum):
+    REFEREE = 0
+    SELF = 1
+    OUR_FULL = 2
+    OPP_FULL = 3
+    OUR_SHORT = 4
+    OPP_SHORT = 5
+    PLAYER_DIR = 6
+    ONLINE_COACH_LEFT = 7
+    ONLINE_COACH_RIGHT = 8
+    COACH_PLAYER_AUDIO = 9
+
+
 OBS_KINDS = frozenset(k for k in EventKind if 0x0100 <= int(k) <= 0x01FF)
 CMD_KINDS = frozenset(k for k in EventKind if 0x0200 <= int(k) <= 0x02FF)
+
+PLAYER_OBS_KINDS = frozenset(
+    {
+        EventKind.OBS_INIT,
+        EventKind.OBS_SERVER_PARAM,
+        EventKind.OBS_PLAYER_PARAM,
+        EventKind.OBS_PLAYER_TYPE,
+        EventKind.OBS_SENSE_BODY,
+        EventKind.OBS_SEE,
+        EventKind.OBS_HEAR,
+        EventKind.OBS_THINK,
+        EventKind.OBS_OK,
+        EventKind.OBS_CHANGE_PLAYER_TYPE,
+        EventKind.OBS_SCORE,
+        EventKind.OBS_WARNING,
+    }
+)
+
+COACH_OBS_KINDS = frozenset(
+    {
+        EventKind.OBS_COACH_INIT,
+        EventKind.OBS_SERVER_PARAM,
+        EventKind.OBS_PLAYER_PARAM,
+        EventKind.OBS_PLAYER_TYPE,
+        EventKind.OBS_SEE_GLOBAL,
+        EventKind.OBS_HEAR,
+        EventKind.OBS_CLANG_VER,
+        EventKind.OBS_THINK,
+        EventKind.OBS_OK,
+        EventKind.OBS_CHANGE_PLAYER_TYPE,
+        EventKind.OBS_SCORE,
+        EventKind.OBS_WARNING,
+    }
+)
+
+PLAYER_CMD_KINDS = frozenset(
+    {
+        EventKind.CMD_INIT,
+        EventKind.CMD_SYNCH_SEE,
+        EventKind.CMD_CLANG,
+        EventKind.CMD_EAR,
+        EventKind.CMD_COMPRESSION,
+        EventKind.CMD_MOVE,
+        EventKind.CMD_DASH,
+        EventKind.CMD_TURN,
+        EventKind.CMD_KICK,
+        EventKind.CMD_TACKLE,
+        EventKind.CMD_CATCH,
+        EventKind.CMD_TURN_NECK,
+        EventKind.CMD_CHANGE_VIEW,
+        EventKind.CMD_CHANGE_FOCUS,
+        EventKind.CMD_ATTENTIONTO,
+        EventKind.CMD_SAY,
+        EventKind.CMD_POINTTO,
+        EventKind.CMD_DONE,
+        EventKind.CMD_BYE,
+    }
+)
+
+COACH_CMD_KINDS = frozenset(
+    {
+        EventKind.CMD_INIT,
+        EventKind.CMD_EYE,
+        EventKind.CMD_EAR,
+        EventKind.CMD_TEAM_NAMES,
+        EventKind.CMD_LOOK,
+        EventKind.CMD_CHECK_BALL,
+        EventKind.CMD_CHANGE_PLAYER_TYPE,
+        EventKind.CMD_COACH_SAY,
+        EventKind.CMD_TEAM_GRAPHIC,
+        EventKind.CMD_COMPRESSION,
+        EventKind.CMD_DONE,
+        EventKind.CMD_BYE,
+    }
+)
+
+
+def parse_agent_id(agent_id: str) -> tuple[Side, int, AgentRole]:
+    """Parse canonical agent ID ('L01'..'L11', 'R01'..'R11', 'LC', 'RC')."""
+    if len(agent_id) == 2 and agent_id[1] == "C":
+        return Side.from_str(agent_id[0]), 0, AgentRole.ONLINE_COACH
+    if len(agent_id) == 3 and agent_id[1:].isdigit():
+        side = Side.from_str(agent_id[0])
+        unum = int(agent_id[1:])
+        if 1 <= unum <= 11:
+            return side, unum, AgentRole.PLAYER
+    raise TraceFormatError(f"Invalid canonical agent_id: {agent_id!r}")
+
+
+def _check_kind_allowed(role: AgentRole, direction: Direction, kind: EventKind) -> None:
+    if direction is Direction.OBS:
+        allowed = PLAYER_OBS_KINDS if role is AgentRole.PLAYER else COACH_OBS_KINDS
+    else:
+        allowed = PLAYER_CMD_KINDS if role is AgentRole.PLAYER else COACH_CMD_KINDS
+    if kind not in allowed:
+        raise TraceFormatError(
+            f"EventKind {kind.name} not allowed for role={role.name} direction={direction.name}"
+        )
 
 
 @dataclass(frozen=True)
@@ -127,16 +262,25 @@ class TraceHeader:
     side: Side
     uniform: int
     direction: Direction
-    reserved: int = 0
+    agent_role: AgentRole = AgentRole.PLAYER
     header_flags: int = 0
 
-    def pack(self) -> bytes:
-        if not (1 <= self.uniform <= 11):
-            raise TraceFormatError(f"Uniform out of range [1, 11]: {self.uniform}")
+    def _validate(self) -> None:
         if self.schema_version != SCHEMA_VERSION:
             raise TraceFormatError(f"Unsupported schema_version: {self.schema_version}")
-        if self.reserved != 0 or self.header_flags != 0:
-            raise TraceFormatError("Header reserved and header_flags must be 0 in Trace v1")
+        if self.agent_role is AgentRole.PLAYER:
+            if not (1 <= self.uniform <= 11):
+                raise TraceFormatError(f"Player uniform out of range [1, 11]: {self.uniform}")
+        elif self.agent_role is AgentRole.ONLINE_COACH:
+            if self.uniform != 0:
+                raise TraceFormatError(f"Online coach uniform must be 0, got {self.uniform}")
+        else:
+            raise TraceFormatError(f"Invalid agent_role: {self.agent_role!r}")
+        if self.header_flags != 0:
+            raise TraceFormatError("Header header_flags must be 0 in Trace v1")
+
+    def pack(self) -> bytes:
+        self._validate()
         return struct.pack(
             HEADER_FMT,
             MAGIC,
@@ -144,7 +288,7 @@ class TraceHeader:
             int(self.side),
             self.uniform,
             int(self.direction),
-            self.reserved,
+            int(self.agent_role),
             self.header_flags,
         )
 
@@ -152,31 +296,38 @@ class TraceHeader:
     def unpack(cls, data: bytes) -> TraceHeader:
         if len(data) != HEADER_SIZE:
             raise TraceFormatError(f"Header truncated: got {len(data)} bytes, expected {HEADER_SIZE}")
-        magic, ver, side_v, unum, dir_v, res, flags = struct.unpack(HEADER_FMT, data)
+        magic, ver, side_v, unum, dir_v, role_v, flags = struct.unpack(HEADER_FMT, data)
         if magic != MAGIC:
             raise TraceFormatError(f"Invalid Trace v1 magic: {magic!r}")
         if ver != SCHEMA_VERSION:
             raise TraceFormatError(f"Unsupported Trace schema version: {ver}")
         if side_v not in (0, 1):
             raise TraceFormatError(f"Invalid side byte in header: {side_v}")
-        if not (1 <= unum <= 11):
-            raise TraceFormatError(f"Invalid uniform in header: {unum}")
         if dir_v not in (0, 1):
             raise TraceFormatError(f"Invalid direction byte in header: {dir_v}")
-        if res != 0 or flags != 0:
-            raise TraceFormatError(f"Non-zero reserved/flags in Trace v1 header: res={res}, flags={flags}")
-        return cls(
+        if role_v not in (0, 1):
+            raise TraceFormatError(f"Invalid agent_role byte in header: {role_v}")
+        hdr = cls(
             schema_version=ver,
             side=Side(side_v),
             uniform=unum,
             direction=Direction(dir_v),
-            reserved=res,
+            agent_role=AgentRole(role_v),
             header_flags=flags,
         )
+        hdr._validate()
+        return hdr
+
+    @property
+    def agent_id(self) -> str:
+        if self.agent_role is AgentRole.ONLINE_COACH:
+            return f"{self.side.to_char()}C"
+        return f"{self.side.to_char()}{self.uniform:02d}"
 
     @property
     def player_id(self) -> str:
-        return f"{self.side.to_char()}{self.uniform:02d}"
+        """Backward-compatible alias for agent_id."""
+        return self.agent_id
 
 
 @dataclass(frozen=True)
@@ -281,7 +432,17 @@ def validate_record_payload(kind: EventKind, presence_bitmap: int, fields_bytes:
         if side_v not in (0, 1) or not (1 <= unum <= 11):
             raise TraceFormatError(f"Invalid OBS_INIT side/unum: {side_v}/{unum}")
         take_str()
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown OBS_INIT bits: {presence_bitmap:#x}")
+    elif kind is EventKind.OBS_COACH_INIT:
+        (side_v,) = take("!B")
+        if side_v not in (0, 1):
+            raise TraceFormatError(f"Invalid OBS_COACH_INIT side: {side_v}")
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown OBS_COACH_INIT bits: {presence_bitmap:#x}")
     elif kind in (EventKind.OBS_SERVER_PARAM, EventKind.OBS_PLAYER_PARAM, EventKind.OBS_PLAYER_TYPE):
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown {kind.name} bits: {presence_bitmap:#x}")
         (count,) = take("!H")
         for _ in range(count):
             take_str()
@@ -307,6 +468,8 @@ def validate_record_payload(kind: EventKind, presence_bitmap: int, fields_bytes:
         if presence_bitmap & ~0x3:
             raise TraceFormatError(f"Unknown OBS_SENSE_BODY presence bits: {presence_bitmap:#x}")
     elif kind is EventKind.OBS_SEE:
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown OBS_SEE bits: {presence_bitmap:#x}")
         take("!i")
         (obj_count,) = take("!H")
         for _ in range(obj_count):
@@ -331,12 +494,58 @@ def validate_record_payload(kind: EventKind, presence_bitmap: int, fields_bytes:
                 take("!dd")
             if obj_mask & (1 << 6):
                 take("!d")
-    elif kind is EventKind.OBS_HEAR_REFEREE:
+    elif kind is EventKind.OBS_SEE_GLOBAL:
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown OBS_SEE_GLOBAL bits: {presence_bitmap:#x}")
         take("!i")
+        (obj_count,) = take("!H")
+        for _ in range(obj_count):
+            obj_cls, obj_flags, obj_mask = take("!BBH")
+            if obj_cls not in (0, 1, 2):
+                raise TraceFormatError(f"Unknown SeeGlobalObjClass: {obj_cls}")
+            if obj_flags & ~0x3F:
+                raise TraceFormatError(f"Unknown SeeGlobalObjFlags: {obj_flags:#x}")
+            if obj_mask & ~0x3F:
+                raise TraceFormatError(f"Unknown SeeGlobalObj presence bits: {obj_mask:#x}")
+            if obj_mask & (1 << 0):
+                take_str()
+            if obj_mask & (1 << 1):
+                take("!B")
+            if obj_mask & (1 << 2):
+                take("!dd")
+            if obj_mask & (1 << 3):
+                take("!dd")
+            if obj_mask & (1 << 4):
+                take("!dd")
+            if obj_mask & (1 << 5):
+                take("!d")
+    elif kind is EventKind.OBS_HEAR:
+        _, sender_v = take("!iB")
+        try:
+            HearSenderKind(sender_v)
+        except ValueError as exc:
+            raise TraceFormatError(f"Unknown HearSenderKind: {sender_v}") from exc
+        if presence_bitmap & ~0x1F:
+            raise TraceFormatError(f"Unknown OBS_HEAR presence bits: {presence_bitmap:#x}")
+        if presence_bitmap & (1 << 0):
+            take("!d")
+        if presence_bitmap & (1 << 1):
+            take("!B")
+        if presence_bitmap & (1 << 2):
+            take_str()
+        if presence_bitmap & (1 << 3):
+            take_str()
+    elif kind is EventKind.OBS_CLANG_VER:
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown OBS_CLANG_VER bits: {presence_bitmap:#x}")
         take_str()
+        take("!ii")
     elif kind is EventKind.OBS_THINK:
-        pass
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown OBS_THINK bits: {presence_bitmap:#x}")
     elif kind is EventKind.OBS_OK:
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown OBS_OK bits: {presence_bitmap:#x}")
         take_str()
         (argc,) = take("!H")
         for _ in range(argc):
@@ -348,22 +557,38 @@ def validate_record_payload(kind: EventKind, presence_bitmap: int, fields_bytes:
         if presence_bitmap & ~1:
             raise TraceFormatError(f"Unknown OBS_CHANGE_PLAYER_TYPE bits: {presence_bitmap:#x}")
     elif kind is EventKind.OBS_SCORE:
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown OBS_SCORE bits: {presence_bitmap:#x}")
         take("!iii")
     elif kind is EventKind.OBS_WARNING:
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown OBS_WARNING bits: {presence_bitmap:#x}")
         take_str()
     elif kind is EventKind.CMD_INIT:
         take_str()
         take("!d")
-        if presence_bitmap & ~1:
+        if presence_bitmap & (1 << 1):
+            take_str()
+        if presence_bitmap & ~0x3:
             raise TraceFormatError(f"Unknown CMD_INIT bits: {presence_bitmap:#x}")
-    elif kind in (EventKind.CMD_SYNCH_SEE, EventKind.CMD_DONE, EventKind.CMD_BYE):
-        pass
+    elif kind in (
+        EventKind.CMD_SYNCH_SEE,
+        EventKind.CMD_DONE,
+        EventKind.CMD_BYE,
+        EventKind.CMD_TEAM_NAMES,
+        EventKind.CMD_LOOK,
+        EventKind.CMD_CHECK_BALL,
+    ):
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown {kind.name} bits: {presence_bitmap:#x}")
     elif kind is EventKind.CMD_CLANG:
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown CMD_CLANG bits: {presence_bitmap:#x}")
         take("!ii")
     elif kind is EventKind.CMD_EAR:
         (mode,) = take("!B")
-        if mode != 0:
-            raise TraceFormatError(f"Forbidden CMD_EAR mode={mode} (Profile E1 only permits off)")
+        if mode not in (0, 1):
+            raise TraceFormatError(f"Invalid CMD_EAR mode={mode}")
         if presence_bitmap & 1:
             (team,) = take("!B")
             if team not in (0, 1):
@@ -374,9 +599,19 @@ def validate_record_payload(kind: EventKind, presence_bitmap: int, fields_bytes:
                 raise TraceFormatError(f"Invalid CMD_EAR kind={k_v}")
         if presence_bitmap & ~3:
             raise TraceFormatError(f"Unknown CMD_EAR bits: {presence_bitmap:#x}")
+    elif kind is EventKind.CMD_EYE:
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown CMD_EYE bits: {presence_bitmap:#x}")
+        (mode,) = take("!B")
+        if mode not in (0, 1):
+            raise TraceFormatError(f"Invalid CMD_EYE mode={mode}")
     elif kind is EventKind.CMD_COMPRESSION:
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown CMD_COMPRESSION bits: {presence_bitmap:#x}")
         take("!i")
     elif kind in (EventKind.CMD_MOVE, EventKind.CMD_KICK, EventKind.CMD_CHANGE_FOCUS):
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown {kind.name} bits: {presence_bitmap:#x}")
         take("!dd")
     elif kind is EventKind.CMD_DASH:
         take("!d")
@@ -385,6 +620,8 @@ def validate_record_payload(kind: EventKind, presence_bitmap: int, fields_bytes:
         if presence_bitmap & ~1:
             raise TraceFormatError(f"Unknown CMD_DASH bits: {presence_bitmap:#x}")
     elif kind in (EventKind.CMD_TURN, EventKind.CMD_CATCH, EventKind.CMD_TURN_NECK):
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown {kind.name} bits: {presence_bitmap:#x}")
         take("!d")
     elif kind is EventKind.CMD_TACKLE:
         take("!d")
@@ -412,6 +649,47 @@ def validate_record_payload(kind: EventKind, presence_bitmap: int, fields_bytes:
             take("!B")
         if presence_bitmap & ~1:
             raise TraceFormatError(f"Unknown CMD_ATTENTIONTO bits: {presence_bitmap:#x}")
+    elif kind is EventKind.CMD_SAY:
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown CMD_SAY bits: {presence_bitmap:#x}")
+        take_str()
+    elif kind is EventKind.CMD_POINTTO:
+        (mode,) = take("!B")
+        if mode not in (0, 1):
+            raise TraceFormatError(f"Invalid CMD_POINTTO mode: {mode}")
+        if mode == 1:
+            if not (presence_bitmap & 1):
+                raise TraceFormatError("CMD_POINTTO mode=on requires presence bit 0 (dist, dir)")
+            take("!dd")
+        elif presence_bitmap & 1:
+            raise TraceFormatError("CMD_POINTTO mode=off must not set presence bit 0")
+        if presence_bitmap & ~1:
+            raise TraceFormatError(f"Unknown CMD_POINTTO bits: {presence_bitmap:#x}")
+    elif kind is EventKind.CMD_CHANGE_PLAYER_TYPE:
+        unum, is_goalie = take("!BB")
+        if not (1 <= unum <= 11):
+            raise TraceFormatError(f"Invalid CMD_CHANGE_PLAYER_TYPE unum: {unum}")
+        if is_goalie not in (0, 1):
+            raise TraceFormatError(f"Invalid CMD_CHANGE_PLAYER_TYPE is_goalie: {is_goalie}")
+        if is_goalie == 0:
+            if not (presence_bitmap & 1):
+                raise TraceFormatError("CMD_CHANGE_PLAYER_TYPE with is_goalie=0 requires player_type (bit 0)")
+            take("!i")
+        elif presence_bitmap & 1:
+            raise TraceFormatError("CMD_CHANGE_PLAYER_TYPE with is_goalie=1 must not set bit 0")
+        if presence_bitmap & ~1:
+            raise TraceFormatError(f"Unknown CMD_CHANGE_PLAYER_TYPE bits: {presence_bitmap:#x}")
+    elif kind is EventKind.CMD_COACH_SAY:
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown CMD_COACH_SAY bits: {presence_bitmap:#x}")
+        take_str()
+    elif kind is EventKind.CMD_TEAM_GRAPHIC:
+        if presence_bitmap != 0:
+            raise TraceFormatError(f"Unknown CMD_TEAM_GRAPHIC bits: {presence_bitmap:#x}")
+        take("!ii")
+        (row_count,) = take("!H")
+        for _ in range(row_count):
+            take_str()
     else:
         raise TraceFormatError(f"Unhandled EventKind: {kind}")
 
@@ -422,15 +700,23 @@ def validate_record_payload(kind: EventKind, presence_bitmap: int, fields_bytes:
 
 
 class TraceWriter:
-    """Streaming writer enforcing Trace v1 header, ordering, and schema invariants."""
+    """Streaming writer enforcing Trace v1 header, role, ordering, and schema invariants."""
 
-    def __init__(self, path: Path, side: Side, uniform: int, direction: Direction) -> None:
+    def __init__(
+        self,
+        path: Path,
+        side: Side,
+        uniform: int,
+        direction: Direction,
+        agent_role: AgentRole = AgentRole.PLAYER,
+    ) -> None:
         self.path = path
         self.header = TraceHeader(
             schema_version=SCHEMA_VERSION,
             side=side,
             uniform=uniform,
             direction=direction,
+            agent_role=agent_role,
         )
         self._fp: BinaryIO = path.open("wb")
         self._fp.write(self.header.pack())
@@ -451,10 +737,7 @@ class TraceWriter:
         presence_bitmap: int,
         fields_bytes: bytes,
     ) -> TraceRecord:
-        if self.header.direction is Direction.OBS and event_kind not in OBS_KINDS:
-            raise TraceFormatError(f"EventKind {event_kind.name} not allowed in OBS stream")
-        if self.header.direction is Direction.CMD and event_kind not in CMD_KINDS:
-            raise TraceFormatError(f"EventKind {event_kind.name} not allowed in CMD stream")
+        _check_kind_allowed(self.header.agent_role, self.header.direction, event_kind)
         validate_record_payload(event_kind, presence_bitmap, fields_bytes)
         rec = TraceRecord(
             stream_index=self._next_index,
@@ -487,6 +770,7 @@ def read_trace_file(
     expected_side: Side | None = None,
     expected_uniform: int | None = None,
     expected_direction: Direction | None = None,
+    expected_role: AgentRole | None = None,
 ) -> tuple[TraceHeader, list[TraceRecord], list[tuple[int, int]]]:
     """Read and strictly validate a Trace v1 file, returning (header, records, byte_spans)."""
     raw = path.read_bytes()
@@ -503,6 +787,10 @@ def read_trace_file(
     if expected_direction is not None and header.direction is not expected_direction:
         raise TraceFormatError(
             f"{path.name}: header direction {header.direction.name} != expected {expected_direction.name}"
+        )
+    if expected_role is not None and header.agent_role is not expected_role:
+        raise TraceFormatError(
+            f"{path.name}: header agent_role {header.agent_role.name} != expected {expected_role.name}"
         )
 
     records: list[TraceRecord] = []
@@ -548,10 +836,7 @@ def read_trace_file(
         except ValueError as exc:
             raise TraceFormatError(f"{path.name}: unknown EventKind {kind_v:#x} at record {stream_index}") from exc
 
-        if header.direction is Direction.OBS and kind not in OBS_KINDS:
-            raise TraceFormatError(f"{path.name}: {kind.name} invalid in OBS stream at record {stream_index}")
-        if header.direction is Direction.CMD and kind not in CMD_KINDS:
-            raise TraceFormatError(f"{path.name}: {kind.name} invalid in CMD stream at record {stream_index}")
+        _check_kind_allowed(header.agent_role, header.direction, kind)
 
         fields_bytes = body[RECORD_META_SIZE:]
         validate_record_payload(kind, presence, fields_bytes)
@@ -586,7 +871,9 @@ def locate_offset_in_trace(path: Path, byte_offset: int) -> dict[str, Any]:
     if byte_offset < HEADER_SIZE:
         return {
             "location": "header",
-            "player": header.player_id,
+            "agent": header.agent_id,
+            "player": header.agent_id,
+            "role": header.agent_role.name,
             "direction": header.direction.to_ext(),
             "cycle": PRE_INIT_CYCLE,
             "stopped_count": 0,
@@ -599,7 +886,9 @@ def locate_offset_in_trace(path: Path, byte_offset: int) -> dict[str, Any]:
         if start <= byte_offset < end:
             return {
                 "location": "record",
-                "player": header.player_id,
+                "agent": header.agent_id,
+                "player": header.agent_id,
+                "role": header.agent_role.name,
                 "direction": header.direction.to_ext(),
                 "stream_index": rec.stream_index,
                 "cycle": rec.cycle,
@@ -613,11 +902,12 @@ def locate_offset_in_trace(path: Path, byte_offset: int) -> dict[str, Any]:
                 "byte_offset": byte_offset,
             }
 
-    # EOF difference immediately after last record
     last = records[-1]
     return {
         "location": "eof_after_last_record",
-        "player": header.player_id,
+        "agent": header.agent_id,
+        "player": header.agent_id,
+        "role": header.agent_role.name,
         "direction": header.direction.to_ext(),
         "stream_index": last.stream_index + 1,
         "cycle": last.cycle,

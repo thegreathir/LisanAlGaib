@@ -13,10 +13,31 @@ _PLAYMODE_RE = re.compile(rb"^\(playmode\s+(\d+)\s+([^\s\)]+)\)$")
 _SHOW_RE = re.compile(rb"^\(show\s+(\d+)\s+")
 _TEAM_RE = re.compile(rb"^\(team\s+(\d+)\s+([^\s]+)\s+([^\s]+)\s+(\d+)\s+(\d+)")
 _PLAYER_TYPE_RE = re.compile(rb"^\(player_type\s+\(id\s+(\d+)\)")
+_KV_RE = re.compile(rb"\(([A-Za-z0-9_]+)\s+(\"[^\"]*\"|[^\s\)]+)\)")
 
 
 class RcgValidationError(ValueError):
     """Raised when match.rcg is missing, compressed, malformed, or incomplete."""
+
+
+def _parse_kv_record(line: bytes) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for m in _KV_RE.finditer(line):
+        key = m.group(1).decode("ascii")
+        raw_val = m.group(2).decode("ascii")
+        if raw_val.startswith('"') and raw_val.endswith('"'):
+            out[key] = raw_val[1:-1]
+        elif raw_val.lower() in ("true", "false"):
+            out[key] = raw_val.lower() == "true"
+        else:
+            try:
+                if "." not in raw_val and "e" not in raw_val.lower():
+                    out[key] = int(raw_val, 10)
+                else:
+                    out[key] = float(raw_val)
+            except ValueError:
+                out[key] = raw_val
+    return out
 
 
 def validate_ulg6_file(
@@ -26,7 +47,7 @@ def validate_ulg6_file(
     expected_team_r: str | None = None,
     require_time_over: bool = True,
 ) -> dict[str, Any]:
-    """Strictly validate an uncompressed ULG6 match.rcg file."""
+    """Strictly validate an uncompressed ULG6 match.rcg file and extract effective params."""
     if not path.is_file():
         raise RcgValidationError(f"Missing match.rcg: {path}")
     raw = path.read_bytes()
@@ -42,6 +63,8 @@ def validate_ulg6_file(
     lines = raw.splitlines()
     has_server_param = False
     has_player_param = False
+    server_params: dict[str, Any] = {}
+    player_params: dict[str, Any] = {}
     player_type_ids: set[int] = set()
     show_count = 0
     max_cycle = -1
@@ -59,8 +82,10 @@ def validate_ulg6_file(
             raise RcgValidationError(f"{path.name}:{lineno}: malformed/truncated ULG6 line")
         if line.startswith(b"(server_param "):
             has_server_param = True
+            server_params = _parse_kv_record(line)
         elif line.startswith(b"(player_param "):
             has_player_param = True
+            player_params = _parse_kv_record(line)
         elif line.startswith(b"(player_type "):
             m = _PLAYER_TYPE_RE.match(line)
             if m:
@@ -125,6 +150,8 @@ def validate_ulg6_file(
         "score_l": final_score_l,
         "score_r": final_score_r,
         "player_types_count": len(player_type_ids),
+        "server_params": server_params,
+        "player_params": player_params,
     }
 
 
@@ -137,6 +164,7 @@ def locate_offset_in_rcg(path: Path, byte_offset: int) -> dict[str, Any]:
             "byte_offset": byte_offset,
             "line": raw.count(b"\n") + 1,
             "cycle": -1,
+            "stopped_count": 0,
             "phase": "RCG_EOF",
             "phase_code": 99,
         }
@@ -155,6 +183,8 @@ def locate_offset_in_rcg(path: Path, byte_offset: int) -> dict[str, Any]:
             record_kind = parts[0].decode("ascii", errors="replace")
         if len(parts) >= 2 and parts[1].isdigit():
             cycle = int(parts[1])
+        elif record_kind in ("server_param", "player_param", "player_type"):
+            cycle = 0
 
     return {
         "location": "rcg_line",

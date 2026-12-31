@@ -10,13 +10,34 @@ from pathlib import Path
 from harness.manifest import load_manifest
 
 
+def _verify_local_docker_digest(image_tag: str, expected_digest: str) -> None:
+    if expected_digest.startswith("PENDING_"):
+        raise RuntimeError(
+            f"Manifest docker.image_digest is unpinned ({expected_digest!r}). "
+            f"Build image {image_tag!r} on its target architecture and pin its sha256 digest first."
+        )
+    res = subprocess.run(
+        ["docker", "image", "inspect", "--format", "{{.Id}}", image_tag],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        raise RuntimeError(f"Docker image {image_tag!r} not found locally: {res.stderr.strip()}")
+    actual_digest = res.stdout.strip()
+    if actual_digest != expected_digest:
+        raise RuntimeError(
+            f"Docker image digest mismatch for {image_tag!r}: "
+            f"local={actual_digest!r} != manifest={expected_digest!r}"
+        )
+
+
 def main() -> int:
     seed = os.environ.get("SEED")
     output_dir = os.environ.get("OUTPUT_DIR")
     diagnostics_dir = os.environ.get("DIAGNOSTICS_DIR")
     manifest_path = os.environ.get("MANIFEST_PATH")
     run_id = os.environ.get("LISAN_RUN_ID", "manual-u-run")
-    collect_silence = os.environ.get("LISAN_DIAGNOSTIC_COLLECT_SILENCE", "0")
 
     if not seed or not output_dir or not diagnostics_dir or not manifest_path:
         print(
@@ -35,6 +56,12 @@ def main() -> int:
 
     manifest = load_manifest(man_path)
     image_tag = manifest["docker"]["image_tag"]
+    expected_digest = manifest["docker"]["image_digest"]
+    try:
+        _verify_local_docker_digest(image_tag, expected_digest)
+    except RuntimeError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
 
     cmd = [
         "docker",
@@ -55,8 +82,6 @@ def main() -> int:
         f"HOST_UID={os.getuid()}",
         "-e",
         f"HOST_GID={os.getgid()}",
-        "-e",
-        f"LISAN_DIAGNOSTIC_COLLECT_SILENCE={collect_silence}",
         "-v",
         f"{man_path}:/run/lisan/manifest.ro.json:ro",
         "-v",

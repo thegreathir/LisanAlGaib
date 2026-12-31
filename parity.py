@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LisanAlGaib Profile E1 Parity Runner & Strict 45-Artifact Comparator.
+"""LisanAlGaib Profile E1 Parity Runner & Strict 49-Artifact Comparator.
 
 Usage (cross-runtime parity):
     python3 parity.py \
@@ -11,14 +11,14 @@ Usage (cross-runtime parity):
 Usage (reference self-comparison, e.g. Phase 0 U diagnostics or Phase 1 D1==D2):
     python3 parity.py \
       --reference ./run-u-docker \
-      --manifest scenarios/e1_u_baseline.json \
+      --manifest scenarios/e1_u_baseline_arm64.json \
       --seed 42 \
       --out results/u_seed42
 
 Usage (compare two existing run directories):
     python3 parity.py \
       --compare-dirs results/runA results/runB \
-      --manifest scenarios/e1_u_baseline.json
+      --manifest scenarios/e1_u_baseline_arm64.json
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from harness.comparator import ValidationError, compare_runs
+from harness.comparator import MANDATORY_ARTIFACTS, ValidationError, compare_runs
 from harness.manifest import ManifestError, load_manifest
 
 MAX_SEED = 2_147_483_647
@@ -124,10 +124,7 @@ def execute_runner(
         env.update(extra_env)
 
     runner_path = Path(runner_cmd)
-    if runner_path.exists():
-        cmd = [str(runner_path.resolve())]
-    else:
-        cmd = [runner_cmd]
+    cmd = [str(runner_path.resolve())] if runner_path.exists() else [runner_cmd]
 
     stdout_log = diagnostics_dir / "runner_stdout.log"
     stderr_log = diagnostics_dir / "runner_stderr.log"
@@ -170,7 +167,6 @@ def execute_runner(
         _cleanup_docker_label(run_id)
         raise
     finally:
-        # Always ensure no orphaned containers remain for this run_id
         _cleanup_docker_label(run_id)
 
     return artifacts_dir, diagnostics_dir, rc
@@ -178,7 +174,10 @@ def execute_runner(
 
 def _print_comparison_summary(res: dict[str, Any]) -> None:
     status = "PASS" if res["equal"] else "FAIL"
-    print(f"[{status}] {res['pair']} — checked {res['files_checked']}/45 artifacts", file=sys.stderr)
+    print(
+        f"[{status}] {res['pair']} — checked {res['files_checked']}/{len(MANDATORY_ARTIFACTS)} artifacts",
+        file=sys.stderr,
+    )
     if not res["equal"]:
         em = res["earliest_causal_mismatch"]
         print(
@@ -196,7 +195,7 @@ def _print_comparison_summary(res: dict[str, Any]) -> None:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="LisanAlGaib Profile E1 strict 45-artifact parity runner & comparator")
+    p = argparse.ArgumentParser(description="LisanAlGaib Profile E1 strict 49-artifact parity runner & comparator")
     p.add_argument("--reference", help="Executable runner for reference runtime (e.g. ./run-u-docker or ./run-docker)")
     p.add_argument("--embedded", help="Executable runner for candidate embedded runtime (e.g. ./run-embedded)")
     p.add_argument(
@@ -209,15 +208,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument(
         "--manifest",
         default="scenarios/e1_u_baseline.json",
-        help="Path to immutable scenario manifest JSON",
+        help="Path to immutable scenario manifest JSON for reference runtime",
+    )
+    p.add_argument(
+        "--embedded-manifest",
+        help="Optional separate manifest JSON for --embedded candidate (defaults to --manifest)",
     )
     p.add_argument("--out", help="Output directory for isolated run artifacts, diagnostics, and parity_report.json")
     p.add_argument("--timeout", type=int, default=600, help="Per-run watchdog timeout in seconds (default: 600)")
-    p.add_argument(
-        "--diagnostic-collect-silence",
-        action="store_true",
-        help="Diagnostic-only: pass LISAN_DIAGNOSTIC_COLLECT_SILENCE=1 to runner while still reporting any silence violations",
-    )
     return p.parse_args(argv)
 
 
@@ -228,6 +226,10 @@ def main(argv: list[str] | None = None) -> int:
         seed = _validate_seed(args.seed)
         manifest_path = Path(args.manifest).resolve()
         manifest = load_manifest(manifest_path)
+        embedded_manifest_path = (
+            Path(args.embedded_manifest).resolve() if args.embedded_manifest else manifest_path
+        )
+        embedded_manifest = load_manifest(embedded_manifest_path)
     except (ValueError, ManifestError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
@@ -246,7 +248,6 @@ def main(argv: list[str] | None = None) -> int:
                 expected_manifest=manifest,
                 expected_seed=seed,
                 require_exact_manifest_hash=True,
-                enforce_silence=True,
             )
         except ValidationError as exc:
             print(f"VALIDATION FAILED:\n{exc}", file=sys.stderr)
@@ -270,10 +271,6 @@ def main(argv: list[str] | None = None) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     runs_dir = out_dir / "runs"
 
-    extra_env = {}
-    if args.diagnostic_collect_silence:
-        extra_env["LISAN_DIAGNOSTIC_COLLECT_SILENCE"] = "1"
-
     report: dict[str, Any] = {
         "seed": seed,
         "manifest": str(manifest_path),
@@ -283,7 +280,6 @@ def main(argv: list[str] | None = None) -> int:
     }
 
     try:
-        # Execute Ref1 and Ref2 as independent live runs
         ref1_art, ref1_diag, ref1_rc = execute_runner(
             runner_cmd=args.reference,
             run_label="ref1",
@@ -291,7 +287,6 @@ def main(argv: list[str] | None = None) -> int:
             run_root=runs_dir / "ref1",
             manifest_path=manifest_path,
             timeout_sec=args.timeout,
-            extra_env=extra_env,
         )
         if ref1_rc != 0:
             raise RuntimeError(f"Reference runner ref1 exited with code {ref1_rc} (diagnostics: {ref1_diag})")
@@ -303,7 +298,6 @@ def main(argv: list[str] | None = None) -> int:
             run_root=runs_dir / "ref2",
             manifest_path=manifest_path,
             timeout_sec=args.timeout,
-            extra_env=extra_env,
         )
         if ref2_rc != 0:
             raise RuntimeError(f"Reference runner ref2 exited with code {ref2_rc} (diagnostics: {ref2_diag})")
@@ -318,7 +312,6 @@ def main(argv: list[str] | None = None) -> int:
             expected_manifest=manifest,
             expected_seed=seed,
             require_exact_manifest_hash=True,
-            enforce_silence=not args.diagnostic_collect_silence,
         )
         report["comparisons"].append(ref_cmp)
         _print_comparison_summary(ref_cmp)
@@ -331,9 +324,8 @@ def main(argv: list[str] | None = None) -> int:
                 run_label="cand1",
                 seed=seed,
                 run_root=runs_dir / "cand1",
-                manifest_path=manifest_path,
+                manifest_path=embedded_manifest_path,
                 timeout_sec=args.timeout,
-                extra_env=extra_env,
             )
             if cand1_rc != 0:
                 raise RuntimeError(f"Embedded runner cand1 exited with code {cand1_rc} (diagnostics: {cand1_diag})")
@@ -343,9 +335,8 @@ def main(argv: list[str] | None = None) -> int:
                 run_label="cand2",
                 seed=seed,
                 run_root=runs_dir / "cand2",
-                manifest_path=manifest_path,
+                manifest_path=embedded_manifest_path,
                 timeout_sec=args.timeout,
-                extra_env=extra_env,
             )
             if cand2_rc != 0:
                 raise RuntimeError(f"Embedded runner cand2 exited with code {cand2_rc} (diagnostics: {cand2_diag})")
@@ -357,10 +348,9 @@ def main(argv: list[str] | None = None) -> int:
                 label_b="cand2",
                 artifacts_b=cand2_art,
                 diagnostics_b=cand2_diag,
-                expected_manifest=manifest,
+                expected_manifest=embedded_manifest,
                 expected_seed=seed,
-                require_exact_manifest_hash=False,
-                enforce_silence=True,
+                require_exact_manifest_hash=True,
             )
             report["comparisons"].append(cand_cmp)
             _print_comparison_summary(cand_cmp)
@@ -375,7 +365,6 @@ def main(argv: list[str] | None = None) -> int:
                 expected_manifest=manifest,
                 expected_seed=seed,
                 require_exact_manifest_hash=False,
-                enforce_silence=True,
             )
             report["comparisons"].append(cross_cmp)
             _print_comparison_summary(cross_cmp)

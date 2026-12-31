@@ -1,4 +1,4 @@
-"""Comparator tamper & negative-detection tests required by Phase 0 exit criteria."""
+"""Comparator tamper & negative-detection tests required by Phase 0 exit criteria (49 artifacts)."""
 
 from __future__ import annotations
 
@@ -10,11 +10,13 @@ import unittest
 from pathlib import Path
 
 from harness.comparator import ValidationError, compare_runs
-from harness.manifest import EXPECTED_ROSTER, load_manifest
+from harness.manifest import EXPECTED_ROSTER, ManifestError, load_manifest, validate_manifest_structure
 from harness.trace_v1 import (
     PRE_INIT_CYCLE,
+    AgentRole,
     Direction,
     EventKind,
+    HearSenderKind,
     ParamTag,
     Phase,
     Side,
@@ -22,16 +24,29 @@ from harness.trace_v1 import (
     pack_f64,
     pack_param_entries,
     pack_str,
+    parse_agent_id,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BASELINE_MANIFEST_PATH = REPO_ROOT / "scenarios" / "e1_u_baseline.json"
+ARM64_MANIFEST_PATH = REPO_ROOT / "scenarios" / "e1_u_baseline_arm64.json"
 
 
-def _build_synthetic_rcg(team_l: str, team_r: str, include_time_over: bool = True) -> bytes:
+def _build_synthetic_rcg(
+    team_l: str,
+    team_r: str,
+    *,
+    include_time_over: bool = True,
+    fullstate_l: int = 0,
+) -> bytes:
     lines = [
         "ULG6",
-        "(server_param (goal_width 14.02) (game_log_version 6))",
+        (
+            "(server_param (goal_width 14.02) (game_log_version 6) (game_log_compression 0) "
+            f"(synch_mode 1) (fullstate_l {fullstate_l}) (fullstate_r 0) "
+            "(coach 0) (coach_w_referee 0) (send_comms 0) (max_monitors 0) "
+            "(nr_normal_halfs 2) (half_time 300) (nr_extra_halfs 0) (penalty_shoot_outs 0))"
+        ),
         "(player_param (player_types 18) (random_seed -1))",
     ]
     for pt_id in range(18):
@@ -51,7 +66,8 @@ def _write_synthetic_run(
     *,
     seed: int = 42,
     include_time_over: bool = True,
-    silence_violations: int = 0,
+    fullstate_l: int = 0,
+    illegal_violations: int = 0,
     obs_cycle5_turn_val: float = 1.0,
 ) -> tuple[Path, Path]:
     art = root / "artifacts"
@@ -61,23 +77,35 @@ def _write_synthetic_run(
 
     team_l = manifest["match"]["teams"]["L"]["name"]
     team_r = manifest["match"]["teams"]["R"]["name"]
-    (art / "match.rcg").write_bytes(_build_synthetic_rcg(team_l, team_r, include_time_over=include_time_over))
+    (art / "match.rcg").write_bytes(
+        _build_synthetic_rcg(team_l, team_r, include_time_over=include_time_over, fullstate_l=fullstate_l)
+    )
 
-    for pid in EXPECTED_ROSTER:
-        side = Side.from_str(pid[0])
-        unum = int(pid[1:])
+    for aid in EXPECTED_ROSTER:
+        side, unum, role = parse_agent_id(aid)
         team_name = team_l if side is Side.L else team_r
 
-        with TraceWriter(art / f"{pid}.obs", side, unum, Direction.OBS) as w:
-            w.write_record(
-                cycle=0,
-                stopped_count=0,
-                phase=Phase.INIT,
-                message_ordinal=0,
-                event_kind=EventKind.OBS_INIT,
-                presence_bitmap=0,
-                fields_bytes=struct.pack("!BB", int(side), unum) + pack_str("before_kick_off"),
-            )
+        with TraceWriter(art / f"{aid}.obs", side, unum, Direction.OBS, role) as w:
+            if role is AgentRole.PLAYER:
+                w.write_record(
+                    cycle=0,
+                    stopped_count=0,
+                    phase=Phase.INIT,
+                    message_ordinal=0,
+                    event_kind=EventKind.OBS_INIT,
+                    presence_bitmap=0,
+                    fields_bytes=struct.pack("!BB", int(side), unum) + pack_str("before_kick_off"),
+                )
+            else:
+                w.write_record(
+                    cycle=0,
+                    stopped_count=0,
+                    phase=Phase.INIT,
+                    message_ordinal=0,
+                    event_kind=EventKind.OBS_COACH_INIT,
+                    presence_bitmap=0,
+                    fields_bytes=struct.pack("!B", int(side)),
+                )
             w.write_record(
                 cycle=0,
                 stopped_count=0,
@@ -106,45 +134,55 @@ def _write_synthetic_run(
                     presence_bitmap=0,
                     fields_bytes=pack_param_entries([("id", ParamTag.INT64, pt_id)]),
                 )
-            # Cycle 5 and Cycle 10 referee hear observations
             w.write_record(
                 cycle=5,
                 stopped_count=0,
                 phase=Phase.AUDIO,
                 message_ordinal=0,
-                event_kind=EventKind.OBS_HEAR_REFEREE,
-                presence_bitmap=0,
-                fields_bytes=struct.pack("!i", 5) + pack_str("play_on"),
+                event_kind=EventKind.OBS_HEAR,
+                presence_bitmap=1 << 3,
+                fields_bytes=struct.pack("!iB", 5, int(HearSenderKind.REFEREE)) + pack_str("play_on"),
             )
             w.write_record(
                 cycle=10,
                 stopped_count=0,
                 phase=Phase.AUDIO,
                 message_ordinal=0,
-                event_kind=EventKind.OBS_HEAR_REFEREE,
-                presence_bitmap=0,
-                fields_bytes=struct.pack("!i", 10) + pack_str(f"val_{obs_cycle5_turn_val}"),
+                event_kind=EventKind.OBS_HEAR,
+                presence_bitmap=1 << 3,
+                fields_bytes=struct.pack("!iB", 10, int(HearSenderKind.REFEREE)) + pack_str(f"val_{obs_cycle5_turn_val}"),
             )
 
-        with TraceWriter(art / f"{pid}.cmd", side, unum, Direction.CMD) as w:
+        with TraceWriter(art / f"{aid}.cmd", side, unum, Direction.CMD, role) as w:
             w.write_record(
                 cycle=PRE_INIT_CYCLE,
                 stopped_count=0,
                 phase=Phase.PRE_INIT,
                 message_ordinal=0,
                 event_kind=EventKind.CMD_INIT,
-                presence_bitmap=1 if unum == 1 else 0,
+                presence_bitmap=1 if (role is AgentRole.PLAYER and unum == 1) else 0,
                 fields_bytes=pack_str(team_name) + pack_f64(18.0),
             )
-            w.write_record(
-                cycle=5,
-                stopped_count=0,
-                phase=Phase.DECISION_CMD,
-                message_ordinal=0,
-                event_kind=EventKind.CMD_TURN,
-                presence_bitmap=0,
-                fields_bytes=pack_f64(obs_cycle5_turn_val),
-            )
+            if role is AgentRole.PLAYER:
+                w.write_record(
+                    cycle=5,
+                    stopped_count=0,
+                    phase=Phase.DECISION_CMD,
+                    message_ordinal=0,
+                    event_kind=EventKind.CMD_TURN,
+                    presence_bitmap=0,
+                    fields_bytes=pack_f64(obs_cycle5_turn_val),
+                )
+            else:
+                w.write_record(
+                    cycle=5,
+                    stopped_count=0,
+                    phase=Phase.DECISION_CMD,
+                    message_ordinal=0,
+                    event_kind=EventKind.CMD_COACH_SAY,
+                    presence_bitmap=0,
+                    fields_bytes=pack_str('(freeform "ok")'),
+                )
             w.write_record(
                 cycle=5,
                 stopped_count=0,
@@ -162,10 +200,11 @@ def _write_synthetic_run(
         "effective_simulator_seed": seed,
         "effective_hetero_seed": seed,
         "roster": list(EXPECTED_ROSTER),
-        "coaches_count": 0,
-        "trainers_count": 0,
+        "players_count": 22,
+        "online_coaches_count": 2,
+        "offline_trainers_count": 0,
         "monitors_count": 0,
-        "silence_violations_count": silence_violations,
+        "illegal_protocol_violations_count": illegal_violations,
         "udp_endpoint_violations_count": 0,
     }
     (diag / "completion_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -176,7 +215,17 @@ class TestComparatorTamper(unittest.TestCase):
     def setUp(self) -> None:
         self.manifest = load_manifest(BASELINE_MANIFEST_PATH)
 
-    def test_valid_identical_45_artifact_runs_pass(self) -> None:
+    def test_both_arch_manifests_valid_and_extra_keys_rejected(self) -> None:
+        m_arm64 = load_manifest(ARM64_MANIFEST_PATH)
+        self.assertEqual(m_arm64["toolchain"]["target_arch"], "aarch64")
+        self.assertEqual(self.manifest["toolchain"]["target_arch"], "x86_64")
+
+        bad = copy.deepcopy(self.manifest)
+        bad["unexpected_extra_key"] = 123
+        with self.assertRaises(ManifestError):
+            validate_manifest_structure(bad)
+
+    def test_valid_identical_49_artifact_runs_pass(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             t = Path(tmp)
             art_a, diag_a = _write_synthetic_run(t / "a", self.manifest)
@@ -192,7 +241,7 @@ class TestComparatorTamper(unittest.TestCase):
                 expected_seed=42,
             )
             self.assertTrue(res["equal"])
-            self.assertEqual(res["files_checked"], 45)
+            self.assertEqual(res["files_checked"], 49)
             self.assertIsNone(res["earliest_causal_mismatch"])
 
     def test_tamper_1_byte_match_rcg(self) -> None:
@@ -204,7 +253,7 @@ class TestComparatorTamper(unittest.TestCase):
             rcg_b = art_b / "match.rcg"
             raw = bytearray(rcg_b.read_bytes())
             idx = raw.index(b"0.5")
-            raw[idx + 2] = ord("6")  # 1-byte flip: 0.5 -> 0.6
+            raw[idx + 2] = ord("6")
             rcg_b.write_bytes(bytes(raw))
 
             res = compare_runs(
@@ -220,16 +269,16 @@ class TestComparatorTamper(unittest.TestCase):
             self.assertEqual(res["earliest_causal_mismatch"]["filename"], "match.rcg")
             self.assertEqual(res["earliest_causal_mismatch"]["first_diff_offset"], idx + 2)
 
-    def test_tamper_1_observation_field(self) -> None:
+    def test_tamper_1_player_and_coach_observation_field(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             t = Path(tmp)
             art_a, diag_a = _write_synthetic_run(t / "a", self.manifest)
             art_b, diag_b = _write_synthetic_run(t / "b", self.manifest)
 
-            obs_b = art_b / "L05.obs"
+            obs_b = art_b / "LC.obs"
             raw = bytearray(obs_b.read_bytes())
             idx = raw.index(b"play_on")
-            raw[idx] = ord("P")  # alter 1 observation character
+            raw[idx] = ord("P")
             obs_b.write_bytes(bytes(raw))
 
             res = compare_runs(
@@ -243,12 +292,13 @@ class TestComparatorTamper(unittest.TestCase):
             )
             self.assertFalse(res["equal"])
             em = res["earliest_causal_mismatch"]
-            self.assertEqual(em["filename"], "L05.obs")
+            self.assertEqual(em["filename"], "LC.obs")
             self.assertEqual(em["first_diff_offset"], idx)
-            self.assertEqual(em["context_expected"]["player"], "L05")
+            self.assertEqual(em["context_expected"]["agent"], "LC")
+            self.assertEqual(em["context_expected"]["role"], "ONLINE_COACH")
             self.assertEqual(em["context_expected"]["cycle"], 5)
             self.assertEqual(em["context_expected"]["phase"], "AUDIO")
-            self.assertEqual(em["context_expected"]["event_kind"], "OBS_HEAR_REFEREE")
+            self.assertEqual(em["context_expected"]["event_kind"], "OBS_HEAR")
 
     def test_tamper_truncated_stream_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -271,13 +321,13 @@ class TestComparatorTamper(unittest.TestCase):
                 )
             self.assertIn("R11.obs", str(ctx.exception))
 
-    def test_tamper_deleted_cmd_file_rejected(self) -> None:
+    def test_tamper_deleted_coach_cmd_file_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             t = Path(tmp)
             art_a, diag_a = _write_synthetic_run(t / "a", self.manifest)
             art_b, diag_b = _write_synthetic_run(t / "b", self.manifest)
 
-            (art_b / "R03.cmd").unlink()
+            (art_b / "RC.cmd").unlink()
             with self.assertRaises(ValidationError) as ctx:
                 compare_runs(
                     label_a="A",
@@ -288,7 +338,7 @@ class TestComparatorTamper(unittest.TestCase):
                     diagnostics_b=diag_b,
                     expected_manifest=self.manifest,
                 )
-            self.assertIn("R03.cmd", str(ctx.exception))
+            self.assertIn("RC.cmd", str(ctx.exception))
 
     def test_equal_empty_files_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -296,7 +346,6 @@ class TestComparatorTamper(unittest.TestCase):
             art_a, diag_a = _write_synthetic_run(t / "a", self.manifest)
             art_b, diag_b = _write_synthetic_run(t / "b", self.manifest)
 
-            # Zero out the exact same file on BOTH sides — must NEVER pass!
             (art_a / "L01.obs").write_bytes(b"")
             (art_b / "L01.obs").write_bytes(b"")
             with self.assertRaises(ValidationError) as ctx:
@@ -333,6 +382,24 @@ class TestComparatorTamper(unittest.TestCase):
                 )
             self.assertIn("manifest SHA-256 mismatch", str(ctx.exception))
 
+    def test_effective_server_param_fullstate_violation_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            art_a, diag_a = _write_synthetic_run(t / "a", self.manifest, fullstate_l=1)
+            art_b, diag_b = _write_synthetic_run(t / "b", self.manifest, fullstate_l=1)
+
+            with self.assertRaises(ValidationError) as ctx:
+                compare_runs(
+                    label_a="A",
+                    artifacts_a=art_a,
+                    diagnostics_a=diag_a,
+                    label_b="B",
+                    artifacts_b=art_b,
+                    diagnostics_b=diag_b,
+                    expected_manifest=self.manifest,
+                )
+            self.assertIn("fullstate_l", str(ctx.exception))
+
     def test_incomplete_match_without_time_over_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             t = Path(tmp)
@@ -357,7 +424,6 @@ class TestComparatorTamper(unittest.TestCase):
             art_a, diag_a = _write_synthetic_run(t / "a", self.manifest, obs_cycle5_turn_val=1.0)
             art_b, diag_b = _write_synthetic_run(t / "b", self.manifest, obs_cycle5_turn_val=1.0)
 
-            # Mutate R07.obs at cycle 10 AND L02.cmd at cycle 5
             obs_r07 = art_b / "R07.obs"
             raw_obs = bytearray(obs_r07.read_bytes())
             i_obs = raw_obs.index(b"val_1.0")
@@ -383,7 +449,6 @@ class TestComparatorTamper(unittest.TestCase):
             )
             self.assertFalse(res["equal"])
             self.assertEqual(res["mismatched_files_count"], 2)
-            # Cycle 5 L02.cmd MUST precede cycle 10 R07.obs
             self.assertEqual(res["earliest_causal_mismatch"]["filename"], "L02.cmd")
             self.assertEqual(res["earliest_causal_mismatch"]["context_expected"]["cycle"], 5)
 
@@ -395,7 +460,6 @@ class TestComparatorTamper(unittest.TestCase):
             _write_synthetic_run(t / "a", self.manifest)
             _write_synthetic_run(t / "b", self.manifest)
 
-            # Identical dirs -> exit 0
             rc_ok = parity.main(
                 [
                     "--compare-dirs",
@@ -409,7 +473,6 @@ class TestComparatorTamper(unittest.TestCase):
             )
             self.assertEqual(rc_ok, 0)
 
-            # Invalid negative seed -> exit 2
             rc_bad_seed = parity.main(
                 [
                     "--compare-dirs",
@@ -423,7 +486,6 @@ class TestComparatorTamper(unittest.TestCase):
             )
             self.assertEqual(rc_bad_seed, 2)
 
-            # 1-byte flip in match.rcg -> exit 1
             rcg_b = t / "b" / "artifacts" / "match.rcg"
             raw = bytearray(rcg_b.read_bytes())
             idx = raw.index(b"0.5")

@@ -14,7 +14,7 @@ Expose `battlefield` (`namespace lisan_al_gaib`) to the Python RL training proje
 
 ## 2. Prerequisites
 
-- Phase 4 exit test passed (`T1 == T2 == Q1 == D1` across all 45 mandatory files, zero networking/text parsing in training path).
+- Phase 4 exit test passed (`T1 == T2 == Q1 == D1` across all 49 mandatory files, zero networking/text parsing in training path).
 
 ---
 
@@ -22,9 +22,9 @@ Expose `battlefield` (`namespace lisan_al_gaib`) to the Python RL training proje
 
 ### 3.1 Batched Python API over `battlefield`
 - Expose `reset(seeds, scenario_ids)` and `step(actions)` over preallocated buffers.
-- Bind each action row strictly to a fixed `(match_slot, player_id)` identity.
-- Return per-player outputs cleanly partitioned into:
-  - **Actor-visible legal outputs:** legal per-player observations, local action masks (derived solely from local knowledge), slot validity flags, and termination flags.
+- Bind each action row strictly to a fixed `(match_slot, agent_id)` identity (supporting both player slots `L01..L11`/`R01..R11` and legal online coach slots `LC`/`RC`).
+- Return per-agent outputs cleanly partitioned into:
+  - **Actor-visible legal outputs:** legal per-agent observations (including legal received `hear` / coach messages), local action masks (derived solely from local knowledge), slot validity flags, and termination flags.
   - **Separate training/audit outputs:** rewards and privileged diagnostics (never accessible to live actors).
 - Specify and test buffer ownership/lifetime, explicit slot reset semantics, and invalid-action handling.
 - **Never silently auto-reset** a finished match before its terminal transition and ULG6 game log are captured.
@@ -49,11 +49,11 @@ Verify every constraint from [`SPEC.md`](../SPEC.md) §4 for the frozen RL polic
 
 ### 3.4 Complete E1 Release Certification Matrix
 Execute every required suite from [`TRACE_AND_HARNESS.md`](../TRACE_AND_HARNESS.md) §5:
-- **48 live runs per execution mode:** Seeds `1`, `42`, `2026` × both side assignments (`L`/`R`) × two matchups (`HELIOS vs HELIOS`, then `frozen RL vs HELIOS`), 4 live runs (`D1`, `D2`, `T1`, `T2`) per case, distinct team identities even for identical teams.
+- **48 live runs per execution mode:** Seeds `1`, `42`, `2026` × both side assignments (`L`/`R`) × two matchups (`HELIOS vs HELIOS`, then `frozen RL vs HELIOS`), with both online coaches (`LC`, `RC`) active, 4 live runs (`D1`, `D2`, `T1`, `T2`) per case, distinct team identities even for identical teams.
 - **Execution invariance:** Serial vs multi-worker, fresh vs reused slots, moved matches, delayed clients, extra polls (report actual worker configuration).
-- **Information isolation:** Hold legal input history fixed; perturb hidden server truth, unrelated player memory, other batch rows, or neighbouring matches — target player's observations, features, masks, and decisions MUST remain bit-identical.
-- **Negative / fail-closed tests:** Forbidden `say`, `pointto`, hidden input, unauthorized command, missing player, watchdog timeout, dropped trace — all explicitly rejected.
-- **Comparator tamper tests:** 1-byte `match.rcg` flip, 1 observation mutation, truncated stream, deleted `.cmd`, mutated manifest field — all explicitly caught with exact artifact reporting.
+- **Information isolation:** Hold legal protocol input history (including legal `hear` / coach messages) fixed; perturb hidden server truth, unrelated agent private memory, other batch rows, or neighbouring matches — target agent's observations, features, masks, and decisions MUST remain bit-identical.
+- **Negative / fail-closed tests:** Out-of-band file/socket/shared-memory access, `fullstate`, offline trainer, cross-role/unauthorized command (e.g., player sending coach command or receiving `see_global`), missing agent, watchdog timeout, dropped trace — all explicitly rejected.
+- **Comparator tamper tests:** 1-byte `match.rcg` flip, 1 player or coach observation mutation, truncated stream, deleted `.cmd`, mutated manifest field — all explicitly caught with exact artifact reporting.
 
 ### 3.5 Benchmarks (Only After Correctness)
 Measure and report against frozen **D** on the same hardware (separating capture-enabled vs pure training measurements):
@@ -76,7 +76,7 @@ Measure and report against frozen **D** on the same hardware (separating capture
 
 ## 5. Exit Test (E1 Release Gate)
 
-1. 100% pass rate across the entire E1 Release Certification Matrix (all 45 mandatory files byte-identical on every parity case, all isolation/negative/tamper tests green).
+1. 100% pass rate across the entire E1 Release Certification Matrix (all 49 mandatory files byte-identical on every parity case, all isolation/negative/tamper tests green).
 2. Zero batch-row interference or worker-count dependence.
 3. Benchmark report complete with separate capture-enabled and training-only numbers.
 
@@ -94,5 +94,4 @@ Measure and report against frozen **D** on the same hardware (separating capture
 ## 7. Out of Scope
 
 - Competition certification for a specific future RoboCup year/launcher/rulebook (kept separate and open until real deployment digests and rules are verified)
-- Coach-enabled profiles (`SampleCoach` substitution schedules belong to a separate future profile)
 - Training algorithm hyperparameter tuning (owned by the downstream Python RL training project)

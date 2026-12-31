@@ -1,9 +1,9 @@
-"""Strict 45-artifact run validator, byte-for-byte comparator, and triage engine."""
+"""Strict 49-artifact run validator, byte-for-byte comparator, and triage engine."""
 
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -14,25 +14,27 @@ from harness.manifest import (
     load_manifest,
     manifest_sha256,
     sha256_file,
+    verify_effective_server_params,
 )
 from harness.rcg_validator import RcgValidationError, locate_offset_in_rcg, validate_ulg6_file
 from harness.trace_v1 import (
+    AgentRole,
     Direction,
     EventKind,
-    Side,
     TraceFormatError,
     locate_offset_in_trace,
+    parse_agent_id,
     read_trace_file,
 )
 
-MANDATORY_OBS_FILES: tuple[str, ...] = tuple(f"{pid}.obs" for pid in EXPECTED_ROSTER)
-MANDATORY_CMD_FILES: tuple[str, ...] = tuple(f"{pid}.cmd" for pid in EXPECTED_ROSTER)
+MANDATORY_OBS_FILES: tuple[str, ...] = tuple(f"{aid}.obs" for aid in EXPECTED_ROSTER)
+MANDATORY_CMD_FILES: tuple[str, ...] = tuple(f"{aid}.cmd" for aid in EXPECTED_ROSTER)
 MANDATORY_ARTIFACTS: tuple[str, ...] = ("match.rcg",) + MANDATORY_OBS_FILES + MANDATORY_CMD_FILES
-assert len(MANDATORY_ARTIFACTS) == 45
+assert len(MANDATORY_ARTIFACTS) == 49
 
 
 class ValidationError(ValueError):
-    """Raised when a run fails structural, manifest, silence, or completion validation."""
+    """Raised when a run fails structural, manifest, protocol, or completion validation."""
 
 
 @dataclass(frozen=True)
@@ -51,7 +53,6 @@ class ByteMismatch:
         cycle = int(ctx.get("cycle", 10**9))
         stopped = int(ctx.get("stopped_count", 10**9))
         phase_code = int(ctx.get("phase_code", 10**9))
-        # Within same (cycle, stopped, phase): obs < cmd < rcg
         if self.filename.endswith(".obs"):
             dir_rank = 0
         elif self.filename.endswith(".cmd"):
@@ -85,7 +86,6 @@ def _first_byte_diff(path_a: Path, path_b: Path) -> tuple[int, int, int, int | N
     for i in range(common):
         if data_a[i] != data_b[i]:
             return (i, len_a, len_b, data_a[i], data_b[i])
-    # One file is a strict prefix of the other (length mismatch / truncation / trailing bytes)
     byte_a = data_a[common] if common < len_a else None
     byte_b = data_b[common] if common < len_b else None
     return (common, len_a, len_b, byte_a, byte_b)
@@ -98,9 +98,8 @@ def validate_run(
     expected_manifest: dict[str, Any],
     expected_seed: int | None = None,
     require_exact_manifest_hash: bool = True,
-    enforce_silence: bool = True,
 ) -> dict[str, Any]:
-    """Validate all 45 mandatory artifacts, manifest integrity, and completion diagnostics."""
+    """Validate all 49 mandatory artifacts, manifest integrity, effective params, and diagnostics."""
     errors: list[str] = []
 
     if not artifacts_dir.is_dir():
@@ -108,7 +107,7 @@ def validate_run(
     if not diagnostics_dir.is_dir():
         raise ValidationError(f"Diagnostics directory missing: {diagnostics_dir}")
 
-    # 1. Exact 45 mandatory files present and non-empty
+    # 1. Exact 49 mandatory files present and non-empty
     actual_entries = sorted(p.name for p in artifacts_dir.iterdir())
     expected_set = set(MANDATORY_ARTIFACTS)
     actual_set = set(actual_entries)
@@ -162,24 +161,28 @@ def validate_run(
                 errors.append(f"Non-zero run exit_code: {report.get('exit_code')}")
             if report.get("all_processes_ok") is not True:
                 errors.append(f"Not all processes exited cleanly: all_processes_ok={report.get('all_processes_ok')}")
-            if report.get("coaches_count", -1) != 0:
-                errors.append(f"Coaches forbidden in E1: coaches_count={report.get('coaches_count')}")
-            if report.get("trainers_count", -1) != 0:
-                errors.append(f"Trainers forbidden in E1: trainers_count={report.get('trainers_count')}")
+            if report.get("online_coaches_count", -1) != 2:
+                errors.append(
+                    f"Profile E1 requires exactly 2 online coaches (LC, RC), got online_coaches_count={report.get('online_coaches_count')}"
+                )
+            if report.get("offline_trainers_count", -1) != 0:
+                errors.append(
+                    f"Offline trainers forbidden in E1: offline_trainers_count={report.get('offline_trainers_count')}"
+                )
             if report.get("monitors_count", -1) != 0:
                 errors.append(f"Monitors forbidden in E1: monitors_count={report.get('monitors_count')}")
             if report.get("udp_endpoint_violations_count", 0) != 0:
                 errors.append(
                     f"UDP endpoint violations detected: count={report.get('udp_endpoint_violations_count')}"
                 )
-            if enforce_silence and report.get("silence_violations_count", -1) != 0:
+            if report.get("illegal_protocol_violations_count", -1) != 0:
                 errors.append(
-                    f"Forbidden communication/silence violations detected: "
-                    f"count={report.get('silence_violations_count')}"
+                    f"Illegal protocol/privilege violations detected: "
+                    f"count={report.get('illegal_protocol_violations_count')}"
                 )
             roster = report.get("roster")
             if roster is None or sorted(roster) != sorted(EXPECTED_ROSTER):
-                errors.append(f"Invalid roster in completion_report.json: {roster!r}")
+                errors.append(f"Invalid 24-agent roster in completion_report.json: {roster!r}")
 
             sim_seed = report.get("effective_simulator_seed")
             hetero_seed = report.get("effective_hetero_seed")
@@ -188,7 +191,7 @@ def validate_run(
             if not isinstance(hetero_seed, int) or isinstance(hetero_seed, bool):
                 errors.append(f"Unknown or missing effective_hetero_seed: {hetero_seed!r}")
 
-            runtime_kind = expected_manifest["runtime_kind"]
+            runtime_kind = (archived_manifest or expected_manifest)["runtime_kind"]
             if runtime_kind != "U" and expected_seed is not None:
                 if sim_seed != expected_seed:
                     errors.append(
@@ -199,7 +202,7 @@ def validate_run(
                         f"Effective heteroplayer seed {hetero_seed} != requested SEED {expected_seed}"
                     )
 
-    # 4. Validate match.rcg (ULG6 uncompressed & normal completion)
+    # 4. Validate match.rcg (ULG6 uncompressed, effective server_param & normal completion)
     rcg_info: dict[str, Any] = {}
     rcg_path = artifacts_dir / "match.rcg"
     if rcg_path.is_file() and rcg_path.stat().st_size > 0:
@@ -210,17 +213,19 @@ def validate_run(
                 expected_team_r=expected_manifest["match"]["teams"]["R"]["name"],
                 require_time_over=True,
             )
+            sp_errors = verify_effective_server_params(expected_manifest, rcg_info.get("server_params", {}))
+            for err in sp_errors:
+                errors.append(f"match.rcg {err}")
         except RcgValidationError as exc:
             errors.append(f"match.rcg validation failed: {exc}")
 
-    # 5. Validate all 44 Trace v1 streams
+    # 5. Validate all 48 Trace v1 streams (44 player + 4 online coach)
     trace_stats: dict[str, Any] = {}
     synch_mode = bool(expected_manifest["match"]["synch_mode"])
-    for pid in EXPECTED_ROSTER:
-        side = Side.from_str(pid[0])
-        unum = int(pid[1:])
+    for aid in EXPECTED_ROSTER:
+        side, unum, role = parse_agent_id(aid)
 
-        obs_path = artifacts_dir / f"{pid}.obs"
+        obs_path = artifacts_dir / f"{aid}.obs"
         if obs_path.is_file() and obs_path.stat().st_size > 0:
             try:
                 _, recs, _ = read_trace_file(
@@ -228,10 +233,12 @@ def validate_run(
                     expected_side=side,
                     expected_uniform=unum,
                     expected_direction=Direction.OBS,
+                    expected_role=role,
                 )
                 kinds = [r.event_kind for r in recs]
-                if EventKind.OBS_INIT not in kinds:
-                    errors.append(f"{obs_path.name}: missing OBS_INIT record")
+                expected_init = EventKind.OBS_INIT if role is AgentRole.PLAYER else EventKind.OBS_COACH_INIT
+                if expected_init not in kinds:
+                    errors.append(f"{obs_path.name}: missing {expected_init.name} record")
                 if EventKind.OBS_SERVER_PARAM not in kinds:
                     errors.append(f"{obs_path.name}: missing OBS_SERVER_PARAM record")
                 if EventKind.OBS_PLAYER_PARAM not in kinds:
@@ -243,7 +250,7 @@ def validate_run(
             except TraceFormatError as exc:
                 errors.append(f"{obs_path.name}: {exc}")
 
-        cmd_path = artifacts_dir / f"{pid}.cmd"
+        cmd_path = artifacts_dir / f"{aid}.cmd"
         if cmd_path.is_file() and cmd_path.stat().st_size > 0:
             try:
                 _, recs, _ = read_trace_file(
@@ -251,6 +258,7 @@ def validate_run(
                     expected_side=side,
                     expected_uniform=unum,
                     expected_direction=Direction.CMD,
+                    expected_role=role,
                 )
                 kinds = [r.event_kind for r in recs]
                 if EventKind.CMD_INIT not in kinds:
@@ -265,10 +273,11 @@ def validate_run(
         raise ValidationError("Run validation failed:\n  - " + "\n  - ".join(errors))
 
     checksums = {name: sha256_file(artifacts_dir / name) for name in MANDATORY_ARTIFACTS}
+    rcg_summary = {k: v for k, v in rcg_info.items() if k not in ("server_params", "player_params")}
     return {
         "valid": True,
         "artifact_count": len(MANDATORY_ARTIFACTS),
-        "rcg": rcg_info,
+        "rcg": rcg_summary,
         "manifest_sha256": manifest_sha256(archived_manifest) if archived_manifest else None,
         "completion_report": report,
         "trace_stats": trace_stats,
@@ -287,16 +296,14 @@ def compare_runs(
     expected_manifest: dict[str, Any],
     expected_seed: int | None = None,
     require_exact_manifest_hash: bool = True,
-    enforce_silence: bool = True,
 ) -> dict[str, Any]:
-    """Validate both runs and perform strict byte-for-byte comparison across all 45 artifacts."""
+    """Validate both runs and perform strict byte-for-byte comparison across all 49 artifacts."""
     val_a = validate_run(
         artifacts_dir=artifacts_a,
         diagnostics_dir=diagnostics_a,
         expected_manifest=expected_manifest,
         expected_seed=expected_seed,
         require_exact_manifest_hash=require_exact_manifest_hash,
-        enforce_silence=enforce_silence,
     )
     val_b = validate_run(
         artifacts_dir=artifacts_b,
@@ -304,7 +311,6 @@ def compare_runs(
         expected_manifest=expected_manifest,
         expected_seed=expected_seed,
         require_exact_manifest_hash=require_exact_manifest_hash,
-        enforce_silence=enforce_silence,
     )
 
     mismatches: list[ByteMismatch] = []

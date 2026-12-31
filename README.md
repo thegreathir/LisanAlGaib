@@ -4,16 +4,20 @@
 
 ## Goal
 
-Build a frozen, deterministic distributed 11v11 reference (**Profile E1**), then migrate the simulation and players into a single C++ process proven **byte-for-byte equivalent** to that reference across the game log (`match.rcg`) and every player's observation and command streams (`L01`–`L11`, `R01`–`R11`):
+Build a frozen, deterministic distributed 11v11 (+ 2 online coaches) reference (**Profile E1**), then migrate the simulation, players, and online coaches into a single C++ process proven **byte-for-byte equivalent** to that reference across the game log (`match.rcg`) and every agent's observation and command streams (`L01`–`L11`, `R01`–`R11`, `LC`, `RC`):
 
 `U (clean upstream) → D (distributed reference) → Q (in-memory text) → T (typed embedded) → Python`
 
-> **Status:** Bookkeeping and phase planning only. Only the pinned vcpkg overlay ports and link smoke test exist so far.
+> **Status:** Phase 0 implemented (clean **U** Docker baseline, immutable manifests, 24-agent UDP capture harness, Trace v1 schema, 49-artifact `parity.py` comparator & tamper tests, empty-poll repro, and live **U** diagnostics). Phases 1–5 not yet started.
 
 ## Repository Structure
 
-- [`battlefield/`](battlefield/) — C++20 library, CMake/vcpkg configuration, and pinned upstream overlay ports.
-- [`docs/`](docs/) — Authoritative E1 specification, phase plans, and change-tracking ledgers.
+- [`battlefield/`](battlefield/) — C++20 library, CMake/vcpkg configuration, FP-pinned triplets, and pinned upstream overlay ports.
+- [`docker/u-baseline/`](docker/u-baseline/) — Clean upstream (**U**) multi-stage Docker baseline and isolated 24-agent entrypoint.
+- [`harness/`](harness/) & [`parity.py`](parity.py) — Immutable manifest verifier, UDP boundary proxy, Trace v1 encoder/decoder, Protocol v18 decoder, ULG6 validator, and strict 49-artifact comparator.
+- [`scenarios/`](scenarios/) — Manifest JSON schema, pinned E1 scenario manifests, and server/player/coach overlays.
+- [`tests/harness/`](tests/harness/) — Unit and comparator tamper tests.
+- [`docs/`](docs/) — Authoritative E1 specification, Trace v1 schema, phase plans, reports, and change-tracking ledgers.
 - [`AGENTS.md`](AGENTS.md) — Engineering invariants and workflow guide for contributors and AI agents.
 
 ## Pinned Upstreams
@@ -38,4 +42,5 @@ Upstream sources are never forked or silently modified; all changes are tracked 
 
 - [`docs/SPEC.md`](docs/SPEC.md) — Authoritative E1 Decision Record & Specification
 - [`docs/phases/README.md`](docs/phases/README.md) — Phase roadmap (Phase 0 through Phase 5) and stop conditions
-- [`docs/TRACE_AND_HARNESS.md`](docs/TRACE_AND_HARNESS.md) — 45-artifact parity contract, `parity.py` interface, Trace v1, and release matrix
+- [`docs/TRACE_AND_HARNESS.md`](docs/TRACE_AND_HARNESS.md) — 49-artifact parity contract, `parity.py` interface, Trace v1, and release matrix
+- [`docs/TRACE_V1_SCHEMA.md`](docs/TRACE_V1_SCHEMA.md) — Normative Trace v1 binary format for players and online coaches
