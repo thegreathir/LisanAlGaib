@@ -32,7 +32,7 @@ Complete [`STATE_INVENTORY.md`](../STATE_INVENTORY.md) across every compiled tra
 - Prove strict immutability for any shared read-only lookup table and bind it to the scenario manifest.
 
 ### 3.2 Incremental Subsystem Migration (`namespace lisan_al_gaib`)
-Start with one match, one thread, and one context per player. Migrate subsystems incrementally, rebuilding and checking parity against frozen **D** over UDP after each subsystem:
+Start with one match, one thread, one context per player, and one context per online coach. Migrate subsystems incrementally, rebuilding and checking parity against frozen **D** over UDP after each subsystem:
 - **Match / Server state:**
   - Separate match-owned simulation RNG and heteroplayer type-generation RNG (`S-01`), both reinitialized before generating types
   - Match-owned delayed-effect timestamps and object ID allocator (`S-02`) preserving exact guards and call phases
@@ -45,7 +45,8 @@ Start with one match, one thread, and one context per player. Migrate subsystems
   - Per-player `Strategy`, init guard, update timestamps, and stamina recovery state (`H-01`)
   - Per-player `Bhv_BasicTackle` cached results/angles and `Bhv_GoalieFreeKick` flags/wait counts (`H-02`)
   - Per-player `ActionChainHolder`, `FieldAnalyzer`, `KickTable`, `ShootGenerator` (`H-03`; share only verified-immutable tables)
-- **Coaches:** Explicitly excluded from E1 (`H-04`).
+- **Online Coach / `helios-base` & `librcsc` state:**
+  - Per-team `CoachContext` owning `SampleCoach` first substitution flag (`H-04`), coach world model, freeform/CLang state, and any discovered coach statics across `librcsc/rcsc/coach/` and `helios-base/src/coach/`
 - Preserve exact upstream construction order and reset values; record all port patches in [`PATCH_LEDGER.md`](../PATCH_LEDGER.md) under `isolation`.
 
 ### 3.3 Isolation, Lifecycle & Sanitizer Verification Suite
@@ -55,7 +56,7 @@ Build focused C++ tests under `battlefield/tests/` covering:
 - Two independent environments interleaved cycle-by-cycle on a single thread
 - Moving a match between worker threads mid-game
 - Reversed player evaluation order with fixed legal input histories
-- Stopped cycles, delayed effects, goalkeepers, half transitions, and final log closure
+- Stopped cycles, delayed effects, goalkeepers, half transitions, legal speech/pointing/coach advice, repeated online coach substitution schedules (`LC`/`RC`), and final log closure
 - AddressSanitizer, UndefinedBehaviorSanitizer, and ThreadSanitizer runs (kept separate from timed benchmarks)
 
 ---
@@ -71,7 +72,7 @@ Build focused C++ tests under `battlefield/tests/` covering:
 
 ## 5. Exit Test
 
-1. Refactored UDP build agrees byte-for-byte with frozen **D** across all 45 mandatory files.
+1. Refactored UDP build agrees byte-for-byte with frozen **D** across all 49 mandatory files.
 2. All isolation, reset, A–B–A seed, interleaving, worker-migration, reversed-order, and sanitizer tests pass.
 3. Zero unclassified mutable gameplay state remains in [`STATE_INVENTORY.md`](../STATE_INVENTORY.md).
 

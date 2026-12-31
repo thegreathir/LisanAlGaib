@@ -2,7 +2,7 @@
 
 Step-by-step execution roadmap implementing [`docs/SPEC.md`](../SPEC.md) inside `battlefield/` (`namespace lisan_al_gaib`) and its future Python RL training interface.
 
-> **Current status:** Pre-Phase 0 (bookkeeping & planning complete; no simulator/runtime implementation yet).
+> **Current status:** Phase 0 complete (clean **U** Docker baseline, immutable manifests, 24-agent UDP capture harness, Trace v1 schema, 49-artifact `parity.py` comparator & tamper tests, empty-poll repro, and live **U** diagnostics verified). Ready to begin **Phase 1**.
 
 ---
 
@@ -10,11 +10,11 @@ Step-by-step execution roadmap implementing [`docs/SPEC.md`](../SPEC.md) inside 
 
 | Runtime | Definition | Primary Phase | Parity Target |
 | :--- | :--- | :--- | :--- |
-| **U · upstream** | Clean upstream `rcssserver` + separately launched HELIOS Base players over normal UDP. | [Phase 0](phase-0-baseline-and-tooling.md) | Diagnostic observation only (failure to repeat does not block E1) |
-| **D · distributed reference** | Minimally patched server, real UDP, independent player processes, synchronous logical schedule, silent teams, ULG6 logging. | [Phase 1](phase-1-distributed-reference.md) | `D1 == D2` across all 45 files under load & poll perturbation; **freeze before Phase 2** |
-| **D-isolated (UDP)** | `battlefield` instance-owned match/team/player state with UDP frontend still active. | [Phase 2](phase-2-state-isolation.md) | Matches frozen `D1` across all 45 files; zero unclassified mutable state |
-| **Q · in-memory text** | Single C++ process, isolated state, original protocol strings over memory queues. | [Phase 3](phase-3-in-memory-text.md) | `Q1 == Q2 == D1` at both payload and 45-file boundaries |
-| **T · typed embedded** | Single C++ process (`battlefield`), typed sensors/commands with wire fidelity, original ULG6 logger. | [Phase 4](phase-4-typed-embedded.md) | `T1 == T2 == Q1 == D1` across all 45 files; zero sockets/text parsing in training path |
+| **U · upstream** | Clean upstream `rcssserver` + separately launched HELIOS Base players & online coaches over normal UDP. | [Phase 0](phase-0-baseline-and-tooling.md) | Diagnostic observation only (failure to repeat does not block E1) |
+| **D · distributed reference** | Minimally patched server, real UDP, independent player & online coach processes, synchronous logical schedule, competition-legal protocol only, ULG6 logging. | [Phase 1](phase-1-distributed-reference.md) | `D1 == D2` across all 49 files under load & poll perturbation; **freeze before Phase 2** |
+| **D-isolated (UDP)** | `battlefield` instance-owned match/team/player/coach state with UDP frontend still active. | [Phase 2](phase-2-state-isolation.md) | Matches frozen `D1` across all 49 files; zero unclassified mutable state |
+| **Q · in-memory text** | Single C++ process, isolated state (22 players + 2 online coaches), original protocol strings over memory queues. | [Phase 3](phase-3-in-memory-text.md) | `Q1 == Q2 == D1` at both payload and 49-file boundaries |
+| **T · typed embedded** | Single C++ process (`battlefield`), typed sensors/commands with wire fidelity, original ULG6 logger. | [Phase 4](phase-4-typed-embedded.md) | `T1 == T2 == Q1 == D1` across all 49 files; zero sockets/text parsing in training path |
 | **Python batched release** | Preallocated batched `reset`/`step` Python API over `battlefield`, frozen RL actor & multi-worker scaling. | [Phase 5](phase-5-python-batched-release.md) | Full 48-run release matrix + isolation/negative/tamper tests + benchmarks |
 
 ---
@@ -23,8 +23,8 @@ Step-by-step execution roadmap implementing [`docs/SPEC.md`](../SPEC.md) inside 
 
 | Phase | Document | Primary Deliverable | Hard Stop Condition | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **Phase 0** | [Baseline & Tooling](phase-0-baseline-and-tooling.md) | Clean Docker **U** build, immutable scenario manifest, capture harness, Trace v1 schema, `parity.py` comparator, empty-poll repro | Unknown effective seed, unsupported protocol, missing input, or inability to launch a clean baseline | Not Started |
-| **Phase 1** | [Distributed Reference (**D**)](phase-1-distributed-reference.md) | Two matching **D** runs (`D1 == D2`) under contention, delays, and extra empty polls; silent 11v11 roster; frozen **D** image | Any dependence on receive poll count, registration race, wall-clock deadline, incomplete round, or forbidden communication | Not Started |
+| **Phase 0** | [Baseline & Tooling](phase-0-baseline-and-tooling.md) | Clean Docker **U** build, immutable scenario manifest, capture harness, Trace v1 schema, `parity.py` comparator, empty-poll repro | Unknown effective seed, unsupported protocol, missing input, or inability to launch a clean baseline | Completed |
+| **Phase 1** | [Distributed Reference (**D**)](phase-1-distributed-reference.md) | Two matching **D** runs (`D1 == D2`) under contention, delays, and extra empty polls; 24-agent competition roster (22 players + 2 online coaches); frozen **D** image | Any dependence on receive poll count, registration race, wall-clock deadline, incomplete round, or illegal/out-of-band channel | Not Started |
 | **Phase 2** | [State Isolation (UDP)](phase-2-state-isolation.md) | Exhaustive mutable-state inventory & instance-owned `lisan_al_gaib` state while retaining UDP | Any reset leak, A–B–A seed drift, cross-player state contamination, or diff vs frozen **D** | Not Started |
 | **Phase 3** | [In-Memory Text (**Q**)](phase-3-in-memory-text.md) | Single-process **Q** over memory queues preserving original protocol strings | Any protocol payload discrepancy, reset drift, or diff vs frozen **D** | Not Started |
 | **Phase 4** | [Typed Embedded Core (**T**)](phase-4-typed-embedded.md) | `battlefield` typed sensor/command engine preserving wire rounding & narrow actor interface | Any lost field, wire-conversion/rounding mismatch, truth leak, or single differing byte | Not Started |

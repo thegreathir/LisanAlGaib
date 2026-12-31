@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lisan-al-gaib.local/schemas/scenario-manifest-v1.json",
+  "title": "LisanAlGaib Profile E1 Immutable Scenario Manifest (v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_schema_version",
+    "scenario_id",
+    "profile",
+    "runtime_kind",
+    "schedule_version",
+    "trace_schema_version",
+    "docker",
+    "sources",
+    "toolchain",
+    "runtime_env",
+    "match"
+  ],
+  "properties": {
+    "manifest_schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "scenario_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "profile": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runtime_kind": {
+      "type": "string",
+      "enum": ["U", "D", "D-isolated", "Q", "T"]
+    },
+    "schedule_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trace_schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "docker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image_tag", "image_digest", "base_image_digest"],
+      "properties": {
+        "image_tag": { "type": "string", "minLength": 1 },
+        "image_digest": {
+          "type": "string",
+          "pattern": "^(sha256:[0-9a-f]{64}|PENDING_[A-Z0-9_]+)$"
+        },
+        "base_image_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rcssserver", "librcsc", "helios_base", "vcpkg_version", "patches"],
+      "properties": {
+        "rcssserver": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repo", "ref", "commit"],
+          "properties": {
+            "repo": { "type": "string" },
+            "ref": { "type": "string" },
+            "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+          }
+        },
+        "librcsc": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repo", "commit"],
+          "properties": {
+            "repo": { "type": "string" },
+            "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+          }
+        },
+        "helios_base": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repo", "commit"],
+          "properties": {
+            "repo": { "type": "string" },
+            "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+          }
+        },
+        "vcpkg_version": { "type": "string", "minLength": 1 },
+        "patches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["port", "path", "category", "sha256"],
+            "properties": {
+              "port": { "type": "string" },
+              "path": { "type": "string" },
+              "category": { "type": "string", "enum": ["build-only", "D-reference", "isolation", "client-profile"] },
+              "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            }
+          }
+        }
+      }
+    },
+    "toolchain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "os",
+        "compiler",
+        "cxx_stdlib",
+        "target_arch",
+        "required_cpu_flags",
+        "fp_flags",
+        "rounding_mode",
+        "vcpkg_triplet"
+      ],
+      "properties": {
+        "os": { "type": "string" },
+        "compiler": { "type": "string" },
+        "cxx_stdlib": { "type": "string" },
+        "target_arch": { "type": "string", "enum": ["x86_64", "aarch64"] },
+        "required_cpu_flags": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "fp_flags": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "rounding_mode": { "type": "string", "const": "FE_TONEAREST" },
+        "vcpkg_triplet": { "type": "string" }
+      }
+    },
+    "runtime_env": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["LC_ALL", "LANG", "TZ", "inference_backend", "threads"],
+      "properties": {
+        "LC_ALL": { "type": "string", "const": "C" },
+        "LANG": { "type": "string", "const": "C" },
+        "TZ": { "type": "string", "const": "UTC" },
+        "inference_backend": { "type": "string" },
+        "threads": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol_version",
+        "game_log_format",
+        "game_log_compression",
+        "synch_mode",
+        "synch_see",
+        "use_communication",
+        "allow_online_coaches",
+        "allow_offline_trainers",
+        "allow_monitors",
+        "allow_fullstate",
+        "allow_debug",
+        "nr_normal_halfs",
+        "half_time",
+        "nr_extra_halfs",
+        "penalty_shoot_outs",
+        "server_overlay",
+        "player_overlay",
+        "coach_overlay",
+        "formations_dir",
+        "teams",
+        "expected_roster",
+        "model_hashes"
+      ],
+      "properties": {
+        "protocol_version": { "type": "integer", "const": 18 },
+        "game_log_format": { "type": "string", "const": "ULG6" },
+        "game_log_compression": { "type": "integer", "const": 0 },
+        "synch_mode": { "type": "boolean" },
+        "synch_see": { "type": "boolean" },
+        "use_communication": { "type": "boolean", "const": true },
+        "allow_online_coaches": { "type": "boolean", "const": true },
+        "allow_offline_trainers": { "type": "boolean", "const": false },
+        "allow_monitors": { "type": "boolean", "const": false },
+        "allow_fullstate": { "type": "boolean", "const": false },
+        "allow_debug": { "type": "boolean", "const": false },
+        "nr_normal_halfs": { "type": "integer", "minimum": 1 },
+        "half_time": { "type": "integer", "minimum": 1 },
+        "nr_extra_halfs": { "type": "integer", "minimum": 0 },
+        "penalty_shoot_outs": { "type": "boolean" },
+        "server_overlay": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "sha256"],
+          "properties": {
+            "path": { "type": "string" },
+            "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+          }
+        },
+        "player_overlay": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "sha256"],
+          "properties": {
+            "path": { "type": "string" },
+            "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+          }
+        },
+        "coach_overlay": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "sha256"],
+          "properties": {
+            "path": { "type": "string" },
+            "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+          }
+        },
+        "formations_dir": { "type": "string" },
+        "teams": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["L", "R"],
+          "properties": {
+            "L": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "profile", "coach_profile", "goalie_unum"],
+              "properties": {
+                "name": { "type": "string", "minLength": 1 },
+                "profile": { "type": "string" },
+                "coach_profile": { "type": "string" },
+                "goalie_unum": { "type": "integer", "const": 1 }
+              }
+            },
+            "R": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "profile", "coach_profile", "goalie_unum"],
+              "properties": {
+                "name": { "type": "string", "minLength": 1 },
+                "profile": { "type": "string" },
+                "coach_profile": { "type": "string" },
+                "goalie_unum": { "type": "integer", "const": 1 }
+              }
+            }
+          }
+        },
+        "expected_roster": {
+          "type": "array",
+          "minItems": 24,
+          "maxItems": 24,
+          "items": { "type": "string", "pattern": "^([LR](0[1-9]|1[01])|[LR]C)$" }
+        },
+        "model_hashes": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    }
+  }
+}

@@ -7,9 +7,9 @@ Living ledger of every overlay patch maintained under `battlefield/ports/<port>/
 1. **Every patch must be logged here before merge**, alongside bumping `"port-version"` in `battlefield/ports/<port>/vcpkg.json` and listing it in `battlefield/ports/<port>/portfile.cmake`.
 2. **Never describe a modified server or client as stock.** Clearly separate:
    - `build-only` — CMake/vcpkg packaging and build compatibility changes that do **not** alter simulation physics, scheduling, RNG, perception, or protocol behaviour.
-   - `D-reference` — Phase 1 changes required for the deterministic distributed reference (**D**): seed input, scripted startup/readiness, poll-isolated intake queues, canonical single-shuffle commit, silent-team enforcement, and fail-closed error handling.
-   - `isolation` — Phase 2+ changes extracting mutable static/global state into instance-owned contexts inside `namespace lisan_al_gaib`.
-   - `client-profile` — Any client modification required if silence or readiness cannot be achieved with unmodified HELIOS Base binaries (automatically disqualifies a "stock-player" claim and must be applied symmetrically to both teams).
+   - `D-reference` — Phase 1 changes required for the deterministic distributed reference (**D**): seed input, 24-agent scripted startup/readiness (22 players + 2 online coaches), poll-isolated intake queues, canonical single-shuffle commit, competition-legal protocol / out-of-band isolation enforcement, and fail-closed error handling.
+   - `isolation` — Phase 2+ changes extracting mutable static/global state into instance-owned contexts inside `namespace lisan_al_gaib` (including per-team `CoachContext`).
+   - `client-profile` — Any client modification required if readiness or UDP packet ordering cannot be achieved with unmodified HELIOS Base binaries (`sample_player`, `sample_coach`) — automatically disqualifies a "stock-player"/"stock-coach" claim and must be applied symmetrically to both teams.
 3. **Independent review required** for every `D-reference` and `isolation` patch so a shared bug cannot silently become the reference specification.
 4. **If D changes**, issue a new E1 profile revision and re-run full D self-comparison (`D1 = D2`) before comparing Q or T.
 
@@ -30,7 +30,7 @@ Living ledger of every overlay patch maintained under `battlefield/ports/<port>/
 | Target Phase | Port | Planned Patch Scope | Category |
 | :--- | :--- | :--- | :--- |
 | Phase 1 | `rcssserver` | Reference-only validated seed input (`0..2,147,483,647`), reject time fallback, verify heteroplayer inheritance | `D-reference` |
-| Phase 1 | `rcssserver` | Scripted roster admission, readiness boundary, silent-team fail-closed checks | `D-reference` |
-| Phase 1 | `rcssserver` | Poll-isolated UDP intake queues, `done`-gated complete input round, single canonical seeded shuffle commit, watchdog abort | `D-reference` |
+| Phase 1 | `rcssserver` | Scripted 24-agent roster admission (22 players + 2 online coaches), readiness boundary, competition-legal protocol & fail-closed checks | `D-reference` |
+| Phase 1 | `rcssserver` | Poll-isolated UDP intake queues (players + online coaches), `done`-gated complete input round, single canonical seeded shuffle commit, watchdog abort | `D-reference` |
 | Phase 1 (if required) | `helios-base` / `librcsc` | Only if live readiness or UDP packet ordering cannot be verified unmodified — requires new client profile label | `client-profile` |
 | Phase 2 | `rcssserver`, `librcsc`, `helios-base` | Extract static/global/singleton state into instance-owned objects (see [`STATE_INVENTORY.md`](STATE_INVENTORY.md)) | `isolation` |

@@ -1,0 +1,116 @@
+{
+  "manifest_schema_version": 1,
+  "scenario_id": "e1-u-baseline-11v11-competition-helios-vs-helios",
+  "profile": "E1-U-baseline-phase0",
+  "runtime_kind": "U",
+  "schedule_version": "upstream-synch-v19.0.0",
+  "trace_schema_version": 1,
+  "docker": {
+    "image_tag": "lisan-al-gaib/u-baseline:phase0",
+    "image_digest": "PENDING_X86_64_REBUILD",
+    "base_image_digest": "sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09"
+  },
+  "sources": {
+    "rcssserver": {
+      "repo": "rcsoccersim/rcssserver",
+      "ref": "rcssserver-19.0.0",
+      "commit": "ce870013f2c6b31b9e93774abb2822c2f346c287"
+    },
+    "librcsc": {
+      "repo": "helios-base/librcsc",
+      "commit": "a29e97a4c6cc18f231deed0d3465eab9421113e8"
+    },
+    "helios_base": {
+      "repo": "helios-base/helios-base",
+      "commit": "6fcfbf5b296d3af8bec2b5bcfe1b8d72f484cf37"
+    },
+    "vcpkg_version": "2026.10.16",
+    "patches": [
+      {
+        "port": "rcssserver",
+        "path": "battlefield/ports/rcssserver/patches/0001-vcpkg-cmake-support.patch",
+        "category": "build-only",
+        "sha256": "1cd762373146e53b032dcce371383df90b9a46e1d58fb4cfbd1d7471920a28ee"
+      },
+      {
+        "port": "librcsc",
+        "path": "battlefield/ports/librcsc/patches/0001-vcpkg-cmake-support.patch",
+        "category": "build-only",
+        "sha256": "5b29ac2fe9a1683517b78837256b67e1bc9ba6143dadf351c9b926dcda2b48e9"
+      },
+      {
+        "port": "helios-base",
+        "path": "battlefield/ports/helios-base/patches/0001-expose-libraries-and-install.patch",
+        "category": "build-only",
+        "sha256": "ef98636a94a7add9bf330b627d323fb0fcc4c0206615fb6ea50b0302d7422d41"
+      }
+    ]
+  },
+  "toolchain": {
+    "os": "Ubuntu 24.04.5 LTS",
+    "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "cxx_stdlib": "libstdc++6 14.2.0-4ubuntu2~24.04.2",
+    "target_arch": "x86_64",
+    "required_cpu_flags": ["sse", "sse2"],
+    "fp_flags": ["-fno-fast-math", "-ffp-contract=off"],
+    "rounding_mode": "FE_TONEAREST",
+    "vcpkg_triplet": "x64-linux-e1"
+  },
+  "runtime_env": {
+    "LC_ALL": "C",
+    "LANG": "C",
+    "TZ": "UTC",
+    "inference_backend": "none",
+    "threads": 1
+  },
+  "match": {
+    "protocol_version": 18,
+    "game_log_format": "ULG6",
+    "game_log_compression": 0,
+    "synch_mode": true,
+    "synch_see": true,
+    "use_communication": true,
+    "allow_online_coaches": true,
+    "allow_offline_trainers": false,
+    "allow_monitors": false,
+    "allow_fullstate": false,
+    "allow_debug": false,
+    "nr_normal_halfs": 2,
+    "half_time": 300,
+    "nr_extra_halfs": 0,
+    "penalty_shoot_outs": false,
+    "server_overlay": {
+      "path": "scenarios/overlays/server_u_e1.conf",
+      "sha256": "494ea536993fa1793485b98a5f36c6d1e500901122dd8c2047e6ab9781b9525d"
+    },
+    "player_overlay": {
+      "path": "scenarios/overlays/player_u_e1.conf",
+      "sha256": "2f295bb19a94fd90cd19a798e2a594bdf792deaed144c4cca46b28852c2f74bc"
+    },
+    "coach_overlay": {
+      "path": "scenarios/overlays/coach_u_e1.conf",
+      "sha256": "7f51b759f841d969dbf3c00443389a12377de7992b98afc7c3f39a7a73643cae"
+    },
+    "formations_dir": "formations-dt",
+    "teams": {
+      "L": {
+        "name": "HELIOS_L",
+        "profile": "helios-base-clean-U",
+        "coach_profile": "helios-base-coach-clean-U",
+        "goalie_unum": 1
+      },
+      "R": {
+        "name": "HELIOS_R",
+        "profile": "helios-base-clean-U",
+        "coach_profile": "helios-base-coach-clean-U",
+        "goalie_unum": 1
+      }
+    },
+    "expected_roster": [
+      "L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09", "L10", "L11",
+      "R01", "R02", "R03", "R04", "R05", "R06", "R07", "R08", "R09", "R10", "R11",
+      "LC", "RC"
+    ],
+    "model_hashes": {}
+  }
+}
