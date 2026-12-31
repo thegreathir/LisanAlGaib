@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/logo.png" alt="LisanAlGaib logo" width="220" />
+</p>
+
 # LisanAlGaib
 
 **LisanAlGaib** is a deterministic, embedded RoboCup 2D Soccer Simulation engine built as a C++20 library (`battlefield/`, `namespace lisan_al_gaib`) for a Python reinforcement learning (RL) training project.
