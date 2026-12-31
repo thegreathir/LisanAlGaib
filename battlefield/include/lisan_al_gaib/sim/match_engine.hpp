@@ -52,7 +52,7 @@ public:
     // Advances SyncTimer until the next (think) decision round is ready, or returns false when match ends
     [[nodiscard]] bool advance_to_next_decision_round();
 
-    // Commits all 24 agents' commands for the current decision round using Profile E1 single canonical shuffle
+    // Commits active agents' commands for the current decision round using Profile E1 single canonical shuffle
     void commit_decision_round(
         const std::array<std::vector<protocol::CmdEvent>, protocol::kNumAgents>& round_cmds,
         const std::array<std::uint32_t, protocol::kNumAgents>& round_dgram_counts
@@ -206,6 +206,7 @@ private:
     void update_player_capacity(PlayerState& p);
     void reset_player_command_flags(PlayerState& p);
     void reset_player_state(PlayerState& p);
+    PlayerState* card_recipient(SimSide side, int unum);
     void disable_player(PlayerState& p);
     void substitute_player(PlayerState& p, int new_type_id);
     void broadcast_substitution(SimSide side, int unum, int player_type);

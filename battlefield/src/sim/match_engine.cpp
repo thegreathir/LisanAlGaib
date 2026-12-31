@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numeric>
 #include <random>
 #include <stdexcept>
 
@@ -298,7 +297,7 @@ protocol::AgentId MatchEngine::register_player(const protocol::CmdInit& init) {
     PlayerState* slot = nullptr;
     for (int idx : team->player_indices) {
         auto& p = players_[static_cast<std::size_t>(idx)];
-        if (!p.connected) {
+        if (!p.connected && !p.dismissed) {
             slot = &p;
             break;
         }
@@ -494,10 +493,12 @@ bool MatchEngine::advance_to_next_decision_round() {
             }
             // Emit (think) to all connected players (canonical order) and online coaches
             for (const auto& p : players_) {
-                if (p.connected) {
-                    const auto id = protocol::AgentId::from_canonical_index(static_cast<std::size_t>(p.canonical_index));
-                    emit_obs(id, protocol::Phase::Think, protocol::ObsThink{});
+                if (p.dismissed) continue;
+                if (!p.enabled || !p.connected) {
+                    throw std::runtime_error("Unexpected player disconnect before time_over");
                 }
+                const auto id = protocol::AgentId::from_canonical_index(static_cast<std::size_t>(p.canonical_index));
+                emit_obs(id, protocol::Phase::Think, protocol::ObsThink{});
             }
             for (const auto& oc : olcoaches_) {
                 if (oc.assigned && oc.connected) {
@@ -529,9 +530,13 @@ void MatchEngine::commit_decision_round(
         rng_.shuffle(shuffle_players_.begin(), shuffle_players_.end());
     }
 
-    // Canonical single shuffle of canonical player roster [0..21]
-    std::array<int, protocol::kNumPlayers> commit_players{};
-    std::iota(commit_players.begin(), commit_players.end(), 0);
+    // Start each round in canonical order, independent of prior sensor shuffles.
+    std::array<int, protocol::kNumPlayers> indices;
+    std::size_t active_count = 0;
+    for (const auto& p : players_) {
+        if (p.enabled && p.connected) indices[active_count++] = p.canonical_index;
+    }
+    auto commit_players = std::span(indices).first(active_count);
     rng_.shuffle(commit_players.begin(), commit_players.end());
 
     const std::uint32_t rng_before = rng_.peek_next();
@@ -551,6 +556,19 @@ void MatchEngine::commit_decision_round(
             apply_coach_command(oc, cmd);
         }
     }
+
+    // Stadium::removeDisconnectedClients runs after both player and coach input.
+    // Preserve the current relative order of each independently shuffled list.
+    std::erase_if(remote_player_order_, [&](int idx) {
+        auto& p = players_[static_cast<std::size_t>(idx)];
+        if (p.connected) return false;
+        if (!p.dismissed) {
+            throw std::runtime_error("Unexpected player disconnect before time_over");
+        }
+        disable_player(p); // Upstream cleanup retains RED_CARD and clears DISCARD.
+        std::erase(listener_order_, idx);
+        return true;
+    });
 
     const std::uint32_t rng_after = rng_.peek_next();
 
@@ -1201,30 +1219,40 @@ void MatchEngine::punish_foul_play(SimSide side, int unum) {
     p.foul_count += 1;
 }
 
+PlayerState* MatchEngine::card_recipient(SimSide side, int unum) {
+    if (side == SimSide::Neutral || unum < 1 || unum > 11) return nullptr;
+    auto& p = players_[static_cast<std::size_t>((side == SimSide::Left ? 0 : 11) + unum - 1)];
+    return p.enabled ? &p : nullptr;
+}
+
 void MatchEngine::yellow_card(SimSide side, int unum) {
-    const int idx = (side == SimSide::Left ? 0 : 11) + (unum - 1);
-    auto& p = players_[static_cast<std::size_t>(idx)];
-    if (p.has_yellow_card()) {
+    auto* p = card_recipient(side, unum);
+    if (!p) return;
+
+    // Stadium::yellowCard announces both cards on a second caution.
+    send_referee_audio(std::string("yellow_card_") + (side == SimSide::Left ? "l_" : "r_") + std::to_string(unum));
+    if (p->has_yellow_card()) {
         red_card(side, unum);
         return;
     }
-    p.state |= player_state::kYellowCard;
-    p.card_count += 1;
-    send_referee_audio(std::string("yellow_card_") + (side == SimSide::Left ? "l_" : "r_") + std::to_string(unum));
+    p->state |= player_state::kYellowCard;
+    ++p->card_count;
 }
 
 void MatchEngine::red_card(SimSide side, int unum) {
-    const int idx = (side == SimSide::Left ? 0 : 11) + (unum - 1);
-    auto& p = players_[static_cast<std::size_t>(idx)];
-    disable_player(p);
-    p.state &= ~player_state::kYellowCard;
-    p.state |= (player_state::kDiscard | player_state::kRedCard);
-    p.card_count = 2;
+    auto* p = card_recipient(side, unum);
+    if (!p) return;
+
     send_referee_audio(std::string("red_card_") + (side == SimSide::Left ? "l_" : "r_") + std::to_string(unum));
+    disable_player(*p);
+    p->state &= ~player_state::kYellowCard;
+    p->state |= player_state::kDiscard | player_state::kRedCard;
+    p->dismissed = true;
+    p->card_count = 2;
 }
 
 void MatchEngine::send_referee_audio(std::string_view msg) {
-    // Matches Stadium::sendRefereeAudio(): shuffle M_listeners (24 agents) first
+    // Matches Stadium::sendRefereeAudio(): shuffle M_listeners first
     rng_.shuffle(listener_order_.begin(), listener_order_.end());
 
     for (int lidx : listener_order_) {
@@ -1267,7 +1295,7 @@ void MatchEngine::send_referee_audio(std::string_view msg) {
 }
 
 void MatchEngine::send_coach_audio(const OnlineCoachState& coach, const std::string& msg, bool is_structured_clang) {
-    // Matches Stadium::sendCoachStdAudio / sendCoachAudio: shuffle M_listeners (24 agents) first
+    // Matches Stadium::sendCoachStdAudio / sendCoachAudio: shuffle M_listeners first
     rng_.shuffle(listener_order_.begin(), listener_order_.end());
 
     const auto sender_kind = (coach.side == SimSide::Left)
@@ -1462,6 +1490,8 @@ void MatchEngine::broadcast_substitution(SimSide side, int unum, int player_type
 }
 
 void MatchEngine::apply_player_command(PlayerState& p, const protocol::CmdEvent& cmd) {
+    // A tackle can dismiss its sender partway through the batch.
+    if (!p.enabled || !p.connected) return;
     const auto id = protocol::AgentId::from_canonical_index(static_cast<std::size_t>(p.canonical_index));
     const auto& sp = config_.server;
 
@@ -1751,7 +1781,7 @@ void MatchEngine::apply_player_command(PlayerState& p, const protocol::CmdEvent&
                     return;
                 }
                 const std::string& msg = c.message;
-                // Matches Stadium::sendPlayerAudio(): shuffle M_listeners (24 agents)
+                // Matches Stadium::sendPlayerAudio(): shuffle M_listeners
                 rng_.shuffle(listener_order_.begin(), listener_order_.end());
 
                 // Queue for players (self + non-self) via AudioRouter, send immediately to online coaches

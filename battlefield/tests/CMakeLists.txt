@@ -38,6 +38,7 @@ add_executable(battlefield_tests
     layer0_protocol/test_snapshot_fixture.cpp
     layer0_protocol/test_trace_v1_roundtrip.cpp
     layer0_protocol/test_protocol_fail_closed.cpp
+    layer1_unit/test_dismissals.cpp
     layer1_unit/test_rng_and_hetero.cpp
     layer1_unit/test_sim_physics_referee_isolation.cpp
     layer2_sim_snapshot/test_sim_open_loop_snapshot.cpp
