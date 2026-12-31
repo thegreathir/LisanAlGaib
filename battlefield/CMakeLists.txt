@@ -14,6 +14,11 @@ add_executable(verify_ports_link
   tests/verify_ports_link.cpp
 )
 
+target_compile_definitions(verify_ports_link
+  PRIVATE
+    HELIOS_BASE_DATADIR_PATH="${HELIOS_BASE_DATADIR}"
+)
+
 target_link_libraries(verify_ports_link
   PRIVATE
     rcssserver::rcssbase

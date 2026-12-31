@@ -40,3 +40,17 @@ Living inventory of all mutable static, global, thread-local, singleton, and laz
 - [ ] Full symbol scan across `helios-base` (`src/player/`, `src/player/basic_actions/`, `src/player/planner/`, `src/coach/`)
 - [ ] Address-dependent iteration audit (raw-pointer keys in `std::set` / `std::map` / `std::unordered_*`)
 - [ ] Parameter & player-type singleton audit (`ServerParam`, `PlayerParam`, `PlayerTypeSet`)
+
+---
+
+## Runtime Assets & Configuration Loading Invariants
+
+Every runtime file that influences `match.rcg`, `.obs`, or `.cmd` across `rcssserver`, `helios-base`, and `librcsc` must be either cryptographically pinned in the scenario manifest or bypassed in favour of explicit in-memory construction:
+
+| Asset / Config Path | Owner | Current Status | Embedded `battlefield` Target (Phases 2–5) |
+| :--- | :--- | :--- | :--- |
+| `share/helios-base/formations-dt/*.conf` (exact 13 files loaded by `Strategy::read()`) | `helios-base` (`HELIOS_BASE_DATADIR`) | Single canonical install (zero duplication); all 13 SHA-256s + strict allowlist verified at runtime by `verify_formations_dir()`. | Load & hash-verify once into a read-only `FormationSet` (after auditing `rcsc::Formation` for zero query-time mutable state) shared via `std::shared_ptr<const FormationSet>` across all players and concurrent matches. |
+| `<config_dir>/kick-table` | `helios-base` (`KickTable`) | Explicitly forbidden by `verify_formations_dir()` (presence with default params causes `KickTable::createTables()` to return `false` and abort `sample_player`). | Compute once in-memory per `(player_size, kickable_margin, ball_size)` into a proven-immutable table (`H-03`); never read from disk. |
+| `~/.rcssserver/{server.conf,player.conf,CSVSaver.conf}` & `$RCSS_CONF_DIR` | `rcssserver` | Isolated via empty fresh `HOME` + unset `RCSS_CONF_DIR` in Docker; overlays pin `server::*`, `player::*`, `CSVSaver::save = false`, `coach_msg_file = ''`; effective `server_param` & `player_param` verified from `match.rcg`. | Bypass home-directory auto-creation/reads in `ServerParam`/`PlayerParam`/`CSVSaverParam` and initialize directly from explicit manifest-verified in-memory config structs. |
+| `server::landmark_file` (`~/.rcssserver-landmark.xml`) | `rcssserver` (`LandmarkReader`) | `HAVE_LIBEXPAT` is OFF (asserted via `ldd` check in Docker build), guaranteeing compiled-in standard 105×68m pitch landmarks. | Keep `HAVE_LIBEXPAT` disabled; always load compiled-in standard landmarks. |
+| `player_u_e1.conf` / `coach_u_e1.conf` / `team_logo.xpm` | `librcsc` / `helios-base` | SHA-256 hashed in manifest; explicitly pin `use_fullstate : off` (overriding `librcsc`'s `true` default), `use_team_graphic : off`, and all debug/offline flags off. | Construct `PlayerConfig` / `CoachConfig` directly from manifest-verified structs (hash any external `team_graphic_file` if enabled in future scenarios). |

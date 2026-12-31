@@ -169,7 +169,8 @@
         "server_overlay",
         "player_overlay",
         "coach_overlay",
-        "formations_dir",
+        "formations",
+        "expected_player_params",
         "teams",
         "expected_roster",
         "model_hashes"
@@ -217,7 +218,31 @@
             "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
           }
         },
-        "formations_dir": { "type": "string" },
+        "formations": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["dir", "files"],
+          "properties": {
+            "dir": { "type": "string", "minLength": 1 },
+            "files": {
+              "type": "object",
+              "minProperties": 13,
+              "maxProperties": 13,
+              "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            }
+          }
+        },
+        "expected_player_params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["player_types", "pt_max", "subs_max", "allow_mult_default_type"],
+          "properties": {
+            "player_types": { "type": "integer", "minimum": 1 },
+            "pt_max": { "type": "integer", "minimum": 1 },
+            "subs_max": { "type": "integer", "minimum": 0 },
+            "allow_mult_default_type": { "type": "boolean" }
+          }
+        },
         "teams": {
           "type": "object",
           "additionalProperties": false,

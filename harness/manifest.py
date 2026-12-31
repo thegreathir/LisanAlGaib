@@ -18,6 +18,26 @@ EXPECTED_COACH_ROSTER: tuple[str, ...] = ("LC", "RC")
 EXPECTED_ROSTER: tuple[str, ...] = EXPECTED_PLAYER_ROSTER + EXPECTED_COACH_ROSTER
 assert len(EXPECTED_ROSTER) == 24
 
+# Exact 13 formation files loaded by helios-base Strategy::read() (src/player/strategy.cpp)
+REQUIRED_HELIOS_FORMATION_FILES: frozenset[str] = frozenset(
+    {
+        "before-kick-off.conf",
+        "defense-formation.conf",
+        "goal-kick-opp.conf",
+        "goal-kick-our.conf",
+        "goalie-catch-opp.conf",
+        "goalie-catch-our.conf",
+        "indirect-freekick-opp-formation.conf",
+        "indirect-freekick-our-formation.conf",
+        "kickin-our-formation.conf",
+        "normal-formation.conf",
+        "offense-formation.conf",
+        "setplay-opp-formation.conf",
+        "setplay-our-formation.conf",
+    }
+)
+assert len(REQUIRED_HELIOS_FORMATION_FILES) == 13
+
 VALID_RUNTIME_KINDS = frozenset({"U", "D", "D-isolated", "Q", "T"})
 VALID_PATCH_CATEGORIES = frozenset({"build-only", "D-reference", "isolation", "client-profile"})
 VALID_TARGET_ARCHS = frozenset({"x86_64", "aarch64"})
@@ -78,13 +98,18 @@ _MATCH_KEYS = frozenset(
         "server_overlay",
         "player_overlay",
         "coach_overlay",
-        "formations_dir",
+        "formations",
+        "expected_player_params",
         "teams",
         "expected_roster",
         "model_hashes",
     }
 )
 _OVERLAY_KEYS = frozenset({"path", "sha256"})
+_FORMATIONS_KEYS = frozenset({"dir", "files"})
+_EXPECTED_PLAYER_PARAMS_KEYS = frozenset(
+    {"player_types", "pt_max", "subs_max", "allow_mult_default_type"}
+)
 _TEAM_KEYS = frozenset({"name", "profile", "coach_profile", "goalie_unum"})
 
 
@@ -289,7 +314,32 @@ def validate_manifest_structure(manifest: dict[str, Any]) -> None:
         if not _is_hex(h, 64):
             raise ManifestError(f"Invalid sha256 in match.{overlay_key}.sha256: {h!r}")
 
-    _require_type(match, "formations_dir", str, "match.")
+    formations = _require_type(match, "formations", dict, "match.")
+    _reject_extra_keys(formations, _FORMATIONS_KEYS, "match.formations")
+    f_dir = _require_type(formations, "dir", str, "match.formations.")
+    if not f_dir or "/" in f_dir or "\\" in f_dir or f_dir in (".", ".."):
+        raise ManifestError(f"match.formations.dir must be a safe single directory name, got {f_dir!r}")
+    f_files = _require_type(formations, "files", dict, "match.formations.")
+    if set(f_files.keys()) != REQUIRED_HELIOS_FORMATION_FILES:
+        missing_f = sorted(REQUIRED_HELIOS_FORMATION_FILES - set(f_files.keys()))
+        extra_f = sorted(set(f_files.keys()) - REQUIRED_HELIOS_FORMATION_FILES)
+        raise ManifestError(
+            f"match.formations.files must match exact 13 Strategy::read() formation files "
+            f"(missing={missing_f}, extra={extra_f})"
+        )
+    for fname, fhash in f_files.items():
+        if not _is_hex(fhash, 64):
+            raise ManifestError(f"Invalid sha256 in match.formations.files[{fname!r}]: {fhash!r}")
+
+    epp = _require_type(match, "expected_player_params", dict, "match.")
+    _reject_extra_keys(epp, _EXPECTED_PLAYER_PARAMS_KEYS, "match.expected_player_params")
+    if _require_type(epp, "player_types", int, "match.expected_player_params.") < 1:
+        raise ManifestError("match.expected_player_params.player_types must be >= 1")
+    if _require_type(epp, "pt_max", int, "match.expected_player_params.") < 1:
+        raise ManifestError("match.expected_player_params.pt_max must be >= 1")
+    if _require_type(epp, "subs_max", int, "match.expected_player_params.") < 0:
+        raise ManifestError("match.expected_player_params.subs_max must be >= 0")
+    _require_type(epp, "allow_mult_default_type", bool, "match.expected_player_params.")
     teams = _require_type(match, "teams", dict, "match.")
     _reject_extra_keys(teams, frozenset({"L", "R"}), "match.teams")
     team_names = set()
@@ -431,6 +481,25 @@ def verify_runtime_environment(
                     f"image={meta_patches.get(p['path'])}, manifest={p['sha256']}"
                 )
 
+        meta_formations = build_metadata.get("formations")
+        manifest_formations = manifest["match"]["formations"]["files"]
+        if not isinstance(meta_formations, dict):
+            errors.append("build_metadata missing 'formations' SHA-256 map")
+        else:
+            if set(meta_formations.keys()) != set(manifest_formations.keys()):
+                errors.append(
+                    f"build_metadata.formations file set mismatch: "
+                    f"missing={sorted(set(manifest_formations) - set(meta_formations))}, "
+                    f"extra={sorted(set(meta_formations) - set(manifest_formations))}"
+                )
+            for fname, expected_hash in sorted(manifest_formations.items()):
+                actual_meta_hash = meta_formations.get(fname)
+                if actual_meta_hash != expected_hash:
+                    errors.append(
+                        f"Image formation hash mismatch for {fname}: "
+                        f"image={actual_meta_hash}, manifest={expected_hash}"
+                    )
+
     if errors:
         raise ManifestError("Runtime manifest verification failed:\n  - " + "\n  - ".join(errors))
 
@@ -442,6 +511,47 @@ def verify_runtime_environment(
         "arch": actual_arch,
         "manifest_sha256": manifest_sha256(manifest),
     }
+
+
+def verify_formations_dir(manifest: dict[str, Any], formations_root: Path) -> Path:
+    """Strictly verify the formation directory contents and SHA-256 hashes (fail-closed)."""
+    f_spec = manifest["match"]["formations"]
+    f_dir = formations_root / f_spec["dir"]
+    if not f_dir.is_dir():
+        raise ManifestError(f"Formations directory does not exist: {f_dir}")
+
+    expected_files: dict[str, str] = f_spec["files"]
+    actual_entries = {p.name: p for p in f_dir.iterdir()}
+    errors: list[str] = []
+
+    if "kick-table" in actual_entries:
+        errors.append(
+            f"Forbidden file '{f_dir / 'kick-table'}' present (breaks KickTable::createTables() in sample_player)"
+        )
+
+    missing = sorted(set(expected_files.keys()) - set(actual_entries.keys()))
+    extra = sorted(set(actual_entries.keys()) - set(expected_files.keys()))
+    if missing:
+        errors.append(f"Missing required formation files in {f_dir}: {missing}")
+    if extra:
+        errors.append(f"Unexpected extra entries in {f_dir} (strict allowlist enforced): {extra}")
+
+    for fname, expected_hash in sorted(expected_files.items()):
+        p = actual_entries.get(fname)
+        if p is None:
+            continue
+        if not p.is_file() or p.is_symlink():
+            errors.append(f"Formation entry {p} must be a regular non-symlink file")
+            continue
+        actual_hash = sha256_file(p)
+        if actual_hash != expected_hash:
+            errors.append(
+                f"Formation {fname} sha256 mismatch: actual={actual_hash}, manifest={expected_hash}"
+            )
+
+    if errors:
+        raise ManifestError("Formations directory verification failed:\n  - " + "\n  - ".join(errors))
+    return f_dir
 
 
 def _to_bool(val: Any) -> bool | None:
@@ -493,6 +603,38 @@ def verify_effective_server_params(manifest: dict[str, Any], server_params: dict
     check_int("half_time", int(m["half_time"]))
     check_int("nr_extra_halfs", int(m["nr_extra_halfs"]))
     check_bool("penalty_shoot_outs", bool(m["penalty_shoot_outs"]))
+    if "coach_msg_file" in server_params and server_params["coach_msg_file"] != "":
+        errors.append(
+            f"Effective server_param.coach_msg_file={server_params['coach_msg_file']!r} != expected ''"
+        )
+    return errors
+
+
+def verify_effective_player_params(manifest: dict[str, Any], player_params: dict[str, Any]) -> list[str]:
+    """Verify effective rcssserver (player_param ...) values match Profile E1 manifest invariants."""
+    errors: list[str] = []
+    epp = manifest["match"]["expected_player_params"]
+
+    for int_key in ("player_types", "pt_max", "subs_max"):
+        expected = int(epp[int_key])
+        if int_key not in player_params:
+            errors.append(f"Effective player_param missing required key '{int_key}'")
+            continue
+        actual = player_params[int_key]
+        if isinstance(actual, bool) or not isinstance(actual, int) or actual != expected:
+            errors.append(f"Effective player_param.{int_key}={actual!r} != expected {expected!r}")
+
+    expected_mult = bool(epp["allow_mult_default_type"])
+    if "allow_mult_default_type" not in player_params:
+        errors.append("Effective player_param missing required key 'allow_mult_default_type'")
+    else:
+        actual_mult = _to_bool(player_params["allow_mult_default_type"])
+        if actual_mult is not expected_mult:
+            errors.append(
+                f"Effective player_param.allow_mult_default_type="
+                f"{player_params['allow_mult_default_type']!r} != expected {expected_mult!r}"
+            )
+
     return errors
 
 

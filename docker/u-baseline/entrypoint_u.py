@@ -27,7 +27,9 @@ from harness.manifest import (
     EXPECTED_COACH_ROSTER,
     EXPECTED_PLAYER_ROSTER,
     load_manifest,
+    verify_effective_player_params,
     verify_effective_server_params,
+    verify_formations_dir,
     verify_runtime_environment,
 )
 from harness.protocol_decoder import decode_capture_to_trace_v1
@@ -128,11 +130,11 @@ def main() -> int:
     manifest = load_manifest(manifest_path)
     build_meta = json.loads(BUILD_META_PATH.read_text(encoding="utf-8"))
     env_check = verify_runtime_environment(manifest, build_metadata=build_meta, repo_root=APP_ROOT)
+    formations_dir = verify_formations_dir(manifest, FORMATIONS_ROOT)
 
     server_overlay = APP_ROOT / manifest["match"]["server_overlay"]["path"]
     player_overlay = APP_ROOT / manifest["match"]["player_overlay"]["path"]
     coach_overlay = APP_ROOT / manifest["match"]["coach_overlay"]["path"]
-    formations_dir = FORMATIONS_ROOT / manifest["match"]["formations_dir"]
     team_l = manifest["match"]["teams"]["L"]["name"]
     team_r = manifest["match"]["teams"]["R"]["name"]
 
@@ -150,6 +152,7 @@ def main() -> int:
     rcg_info: dict[str, Any] = {}
     rcgvalidator_rc: int | None = None
     server_param_errors: list[str] = []
+    player_param_errors: list[str] = []
 
     try:
         # 1. Start rcssserver (clean U) with line-buffered stdout/stderr staged in root-only dir
@@ -170,6 +173,8 @@ def main() -> int:
             "LANG": "C",
             "TZ": "UTC",
         }
+        if "RCSS_CONF_DIR" in server_env or any(server_home.iterdir()):
+            raise RuntimeError("rcssserver HOME must be empty and RCSS_CONF_DIR unset to prevent stale config reads")
         srv_out = server_stdout_stage.open("wb")
         srv_err = server_stderr_stage.open("wb")
         server_proc = subprocess.Popen(
@@ -376,10 +381,13 @@ def main() -> int:
             require_time_over=True,
         )
 
-        # Verify effective rcssserver server_param values match the immutable manifest
+        # Verify effective rcssserver server_param & player_param values match the immutable manifest
         server_param_errors = verify_effective_server_params(manifest, rcg_info.get("server_params", {}))
         if server_param_errors:
             raise RuntimeError("Effective server_param verification failed: " + "; ".join(server_param_errors))
+        player_param_errors = verify_effective_player_params(manifest, rcg_info.get("player_params", {}))
+        if player_param_errors:
+            raise RuntimeError("Effective player_param verification failed: " + "; ".join(player_param_errors))
 
         # Run built librcsc rcgvalidator binary on match.rcg
         rcgv = subprocess.run(
@@ -443,6 +451,7 @@ def main() -> int:
 
         # Derive verified counts from server_params & capture_summary (never hardcoded blindly)
         srv_params = rcg_info.get("server_params", {})
+        pl_params = rcg_info.get("player_params", {})
         offline_trainer_enabled = bool(srv_params.get("coach", False)) or bool(srv_params.get("coach_w_referee", False))
         monitors_allowed = int(srv_params.get("max_monitors", -1)) if "max_monitors" in srv_params else 0
         online_coaches_count = int(capture_summary.get("online_coaches_registered_count", 0))
@@ -476,6 +485,9 @@ def main() -> int:
             "communication_summary": decode_report.get("communication_summary", {}),
             "effective_server_params_verified": len(server_param_errors) == 0 and bool(srv_params),
             "effective_server_param_errors": server_param_errors,
+            "effective_player_params_verified": len(player_param_errors) == 0 and bool(pl_params),
+            "effective_player_param_errors": player_param_errors,
+            "formations_verified": True,
             "rcgvalidator_exit_code": rcgvalidator_rc,
             "rcg": rcg_summary,
             "runtime_env_verified": env_check,

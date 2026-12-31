@@ -7,7 +7,7 @@
   "trace_schema_version": 1,
   "docker": {
     "image_tag": "lisan-al-gaib/u-baseline:phase0-arm64",
-    "image_digest": "sha256:9b37e3e3e803a505710bb726c8d7a4b9ab0b7e79f896b37c33d10b5d6facc691",
+    "image_digest": "PENDING_ARM64_REBUILD",
     "base_image_digest": "sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09"
   },
   "sources": {
@@ -42,7 +42,7 @@
         "port": "helios-base",
         "path": "battlefield/ports/helios-base/patches/0001-expose-libraries-and-install.patch",
         "category": "build-only",
-        "sha256": "ef98636a94a7add9bf330b627d323fb0fcc4c0206615fb6ea50b0302d7422d41"
+        "sha256": "2e16d32c2ed094f13219c7e4413347b3d0436c9bec538626c1227aa88d64cf39"
       }
     ]
   },
@@ -81,17 +81,40 @@
     "penalty_shoot_outs": false,
     "server_overlay": {
       "path": "scenarios/overlays/server_u_e1.conf",
-      "sha256": "494ea536993fa1793485b98a5f36c6d1e500901122dd8c2047e6ab9781b9525d"
+      "sha256": "7e909223e48934ffe30a247b32fe79aa3641685ad13ed0bd04d24e476318a08a"
     },
     "player_overlay": {
       "path": "scenarios/overlays/player_u_e1.conf",
-      "sha256": "2f295bb19a94fd90cd19a798e2a594bdf792deaed144c4cca46b28852c2f74bc"
+      "sha256": "2b3dff7e7a6239a64af41082b3a3398459401474f7fb2ad9553a87314545042b"
     },
     "coach_overlay": {
       "path": "scenarios/overlays/coach_u_e1.conf",
-      "sha256": "7f51b759f841d969dbf3c00443389a12377de7992b98afc7c3f39a7a73643cae"
+      "sha256": "4254225186aef8cfbc821c904ea04d595cda4c8c9d13011dc6cdcac3d5fda394"
     },
-    "formations_dir": "formations-dt",
+    "formations": {
+      "dir": "formations-dt",
+      "files": {
+        "before-kick-off.conf": "674627320e0bc2840c167dbfc45fd142ed870251758fc8b993d0bce5d3d3bd0d",
+        "defense-formation.conf": "f94b49aca6d9f3dabbd01aeb276b4aca6824643337471a3626e2a0d4b8cbea89",
+        "goal-kick-opp.conf": "548f1e924bef964bb5a22abfcd9e87c5a9cd1d32f1e104700ab4382451455f17",
+        "goal-kick-our.conf": "cdbda1899d5dc4381968ee1dc9d7d7435f37213c61b36fb5b22766c9ff8c329a",
+        "goalie-catch-opp.conf": "ba3f7f3d0e8247d35784f0506f1e59d68c806b0e3bb3f1479a79965bc45f15a2",
+        "goalie-catch-our.conf": "5ec5f64ee83eda7652554461cd3d02395f9150ded1bd454835b2c5883b1fffe6",
+        "indirect-freekick-opp-formation.conf": "895cb628966901a5f68a2dc26b5833e768d2be1fa090bc9b63ca03d6fdbc7e48",
+        "indirect-freekick-our-formation.conf": "60d508d83b904867f4314b90cd3b1bac85d424ec9fe65c11a0334258459a39fa",
+        "kickin-our-formation.conf": "71ee2beee171894fec95be09023bc18df1805aa9b5728f62ab55ae216c3d5272",
+        "normal-formation.conf": "f94b49aca6d9f3dabbd01aeb276b4aca6824643337471a3626e2a0d4b8cbea89",
+        "offense-formation.conf": "f94b49aca6d9f3dabbd01aeb276b4aca6824643337471a3626e2a0d4b8cbea89",
+        "setplay-opp-formation.conf": "4e9344d0f7398f79afbb84e5c1a7b94ab398ac8c271548c5653502c85555034f",
+        "setplay-our-formation.conf": "45a6146a254526cdad9d98a16036d85e2b0d02881dd4f12ae4d0bf67c85d23c8"
+      }
+    },
+    "expected_player_params": {
+      "player_types": 18,
+      "pt_max": 1,
+      "subs_max": 3,
+      "allow_mult_default_type": false
+    },
     "teams": {
       "L": {
         "name": "HELIOS_L",

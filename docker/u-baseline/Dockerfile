@@ -70,14 +70,33 @@ RUN --mount=type=cache,target=/usr/local/vcpkg/downloads \
         --overlay-triplets=./triplets \
         --x-install-root=/opt/u-baseline
 
-# Stage binaries (excluding offline sample_trainer) and collect build provenance metadata
+# Stage lean runtime binaries + exact 13 active formation files (single copy from share/helios-base/)
 RUN set -eux; \
     TRIPLET="$(cat /tmp/vcpkg_triplet)"; \
-    mkdir -p /opt/lisan/u/rcssserver /opt/lisan/u/helios-base /opt/lisan/u/librcsc; \
-    cp -a "/opt/u-baseline/${TRIPLET}/tools/rcssserver/." /opt/lisan/u/rcssserver/; \
-    cp -a "/opt/u-baseline/${TRIPLET}/tools/helios-base/." /opt/lisan/u/helios-base/; \
-    rm -f /opt/lisan/u/helios-base/sample_trainer; \
-    cp -a "/opt/u-baseline/${TRIPLET}/tools/librcsc/." /opt/lisan/u/librcsc/
+    mkdir -p /opt/lisan/u/rcssserver /opt/lisan/u/helios-base/formations-dt /opt/lisan/u/librcsc; \
+    cp -a "/opt/u-baseline/${TRIPLET}/tools/rcssserver/rcssserver" /opt/lisan/u/rcssserver/; \
+    cp -a "/opt/u-baseline/${TRIPLET}/tools/helios-base/sample_player" /opt/lisan/u/helios-base/; \
+    cp -a "/opt/u-baseline/${TRIPLET}/tools/helios-base/sample_coach" /opt/lisan/u/helios-base/; \
+    cp -a "/opt/u-baseline/${TRIPLET}/tools/librcsc/rcgvalidator" /opt/lisan/u/librcsc/; \
+    test ! -e "/opt/u-baseline/${TRIPLET}/tools/helios-base/formations-dt"; \
+    for f in \
+        before-kick-off.conf \
+        defense-formation.conf \
+        goal-kick-opp.conf \
+        goal-kick-our.conf \
+        goalie-catch-opp.conf \
+        goalie-catch-our.conf \
+        indirect-freekick-opp-formation.conf \
+        indirect-freekick-our-formation.conf \
+        kickin-our-formation.conf \
+        normal-formation.conf \
+        offense-formation.conf \
+        setplay-opp-formation.conf \
+        setplay-our-formation.conf; \
+    do \
+        cp -a "/opt/u-baseline/${TRIPLET}/share/helios-base/formations-dt/${f}" \
+              "/opt/lisan/u/helios-base/formations-dt/${f}"; \
+    done
 
 RUN python3 - <<'PY'
 import hashlib, json, platform, subprocess
@@ -120,6 +139,20 @@ for agent_bin in ("sample_player", "sample_coach"):
     if any("librcsc" in line for line in ldd_info[agent_bin]):
         raise SystemExit(f"ERROR: {agent_bin} unexpectedly dynamically links librcsc!")
 
+# Verify rcssserver does not link libexpat (guarantees compiled-in standard pitch landmarks)
+if any("expat" in line.lower() for line in ldd_info["rcssserver"]):
+    raise SystemExit("ERROR: rcssserver unexpectedly links libexpat (landmark_file XML I/O would activate)!")
+
+# Hash all 13 staged formation files and verify no stray files (e.g. kick-table) exist
+formations_dt = Path("/opt/lisan/u/helios-base/formations-dt")
+formations = {}
+for fp in sorted(formations_dt.iterdir()):
+    if not fp.is_file() or fp.is_symlink():
+        raise SystemExit(f"ERROR: Unexpected non-regular formation entry: {fp}")
+    formations[fp.name] = sha256(fp)
+if len(formations) != 13 or "kick-table" in formations:
+    raise SystemExit(f"ERROR: Unexpected formation set in {formations_dt}: {sorted(formations)}")
+
 player_banner = run(["/opt/lisan/u/helios-base/sample_player", "--help"]).splitlines()[:10]
 if not any("librcsc 20261229.01" in line for line in player_banner):
     raise SystemExit(f"ERROR: Unexpected librcsc banner in sample_player: {player_banner}")
@@ -147,6 +180,7 @@ meta = {
     "libstdcxx_pkg": run(["dpkg-query", "-W", "-f=${Package} ${Version}", "libstdc++6"]),
     "patches": patches,
     "binaries": binaries,
+    "formations": formations,
     "ldd": ldd_info,
     "sample_player_banner": player_banner,
     "sample_coach_banner": coach_banner,

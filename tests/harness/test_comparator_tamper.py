@@ -10,7 +10,18 @@ import unittest
 from pathlib import Path
 
 from harness.comparator import ValidationError, compare_runs
-from harness.manifest import EXPECTED_ROSTER, ManifestError, load_manifest, validate_manifest_structure
+from harness.manifest import (
+    EXPECTED_ROSTER,
+    REQUIRED_HELIOS_FORMATION_FILES,
+    ManifestError,
+    load_manifest,
+    sha256_file,
+    validate_manifest_structure,
+    verify_effective_player_params,
+    verify_effective_server_params,
+    verify_formations_dir,
+    verify_runtime_environment,
+)
 from harness.trace_v1 import (
     PRE_INIT_CYCLE,
     AgentRole,
@@ -38,6 +49,9 @@ def _build_synthetic_rcg(
     *,
     include_time_over: bool = True,
     fullstate_l: int = 0,
+    player_types: int = 18,
+    subs_max: int = 3,
+    coach_msg_file: str = "",
 ) -> bytes:
     lines = [
         "ULG6",
@@ -45,9 +59,10 @@ def _build_synthetic_rcg(
             "(server_param (goal_width 14.02) (game_log_version 6) (game_log_compression 0) "
             f"(synch_mode 1) (fullstate_l {fullstate_l}) (fullstate_r 0) "
             "(coach 0) (coach_w_referee 0) (send_comms 0) (max_monitors 0) "
-            "(nr_normal_halfs 2) (half_time 300) (nr_extra_halfs 0) (penalty_shoot_outs 0))"
+            "(nr_normal_halfs 2) (half_time 300) (nr_extra_halfs 0) (penalty_shoot_outs 0) "
+            f'(coach_msg_file "{coach_msg_file}"))'
         ),
-        "(player_param (player_types 18) (random_seed -1))",
+        f"(player_param (player_types {player_types}) (pt_max 1) (subs_max {subs_max}) (allow_mult_default_type 0) (random_seed -1))",
     ]
     for pt_id in range(18):
         lines.append(f"(player_type (id {pt_id}) (player_speed_max 1.05))")
@@ -504,6 +519,121 @@ class TestComparatorTamper(unittest.TestCase):
                 ]
             )
             self.assertEqual(rc_diff, 1)
+
+    def test_formations_dir_hash_and_allowlist_enforcement(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fdir = root / "formations-dt"
+            fdir.mkdir()
+            manifest = copy.deepcopy(self.manifest)
+            hashes = {}
+            for name in sorted(REQUIRED_HELIOS_FORMATION_FILES):
+                p = fdir / name
+                p.write_text(f"# synthetic {name}\n", encoding="utf-8")
+                hashes[name] = sha256_file(p)
+            manifest["match"]["formations"]["files"] = hashes
+            validate_manifest_structure(manifest)
+
+            # Exact 13 matching files pass
+            self.assertEqual(verify_formations_dir(manifest, root), fdir)
+
+            # 1-byte tamper in any formation file fails closed
+            target = fdir / "normal-formation.conf"
+            orig = target.read_bytes()
+            target.write_bytes(orig + b" ")
+            with self.assertRaises(ManifestError) as cm:
+                verify_formations_dir(manifest, root)
+            self.assertIn("normal-formation.conf", str(cm.exception))
+            target.write_bytes(orig)
+
+            # Stray kick-table fails closed explicitly
+            kt = fdir / "kick-table"
+            kt.write_text("0.3 0.7 0.085\n", encoding="utf-8")
+            with self.assertRaises(ManifestError) as cm:
+                verify_formations_dir(manifest, root)
+            self.assertIn("kick-table", str(cm.exception))
+            kt.unlink()
+
+            # Any unexpected extra file (e.g. unused goalie-formation.conf) fails strict allowlist
+            extra = fdir / "goalie-formation.conf"
+            extra.write_text("# unused\n", encoding="utf-8")
+            with self.assertRaises(ManifestError) as cm:
+                verify_formations_dir(manifest, root)
+            self.assertIn("goalie-formation.conf", str(cm.exception))
+            extra.unlink()
+
+            # Missing formation file fails closed
+            (fdir / "before-kick-off.conf").unlink()
+            with self.assertRaises(ManifestError) as cm:
+                verify_formations_dir(manifest, root)
+            self.assertIn("before-kick-off.conf", str(cm.exception))
+
+    def test_effective_player_params_and_coach_msg_file_rejection(self) -> None:
+        bad_pp = verify_effective_player_params(
+            self.manifest,
+            {"player_types": 18, "pt_max": 1, "subs_max": 2, "allow_mult_default_type": 0},
+        )
+        self.assertTrue(any("subs_max" in e for e in bad_pp))
+
+        bad_sp = verify_effective_server_params(
+            self.manifest,
+            {
+                "game_log_version": 6,
+                "game_log_compression": 0,
+                "synch_mode": 1,
+                "fullstate_l": 0,
+                "fullstate_r": 0,
+                "coach": 0,
+                "coach_w_referee": 0,
+                "send_comms": 0,
+                "max_monitors": 0,
+                "nr_normal_halfs": 2,
+                "half_time": 300,
+                "nr_extra_halfs": 0,
+                "penalty_shoot_outs": 0,
+                "coach_msg_file": "/tmp/leaked.txt",
+            },
+        )
+        self.assertTrue(any("coach_msg_file" in e for e in bad_sp))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            art_a, diag_a = _write_synthetic_run(t / "a", self.manifest)
+            art_b, diag_b = _write_synthetic_run(t / "b", self.manifest)
+            (art_b / "match.rcg").write_bytes(
+                _build_synthetic_rcg(
+                    self.manifest["match"]["teams"]["L"]["name"],
+                    self.manifest["match"]["teams"]["R"]["name"],
+                    subs_max=2,
+                )
+            )
+            with self.assertRaises(ValidationError) as cm:
+                compare_runs(
+                    label_a="A",
+                    artifacts_a=art_a,
+                    diagnostics_a=diag_a,
+                    label_b="B",
+                    artifacts_b=art_b,
+                    diagnostics_b=diag_b,
+                    expected_manifest=self.manifest,
+                )
+            self.assertIn("subs_max", str(cm.exception))
+
+    def test_build_metadata_formation_hash_mismatch_rejected(self) -> None:
+        meta = {
+            "vcpkg_triplet": self.manifest["toolchain"]["vcpkg_triplet"],
+            "vcpkg_version": self.manifest["sources"]["vcpkg_version"],
+            "fp_flags": list(self.manifest["toolchain"]["fp_flags"]),
+            "gxx_version": self.manifest["toolchain"]["compiler"],
+            "libstdcxx_pkg": self.manifest["toolchain"]["cxx_stdlib"],
+            "os_release": [f'PRETTY_NAME="{self.manifest["toolchain"]["os"]}"'],
+            "patches": copy.deepcopy(self.manifest["sources"]["patches"]),
+            "formations": copy.deepcopy(self.manifest["match"]["formations"]["files"]),
+        }
+        meta["formations"]["offense-formation.conf"] = "0" * 64
+        with self.assertRaises(ManifestError) as cm:
+            verify_runtime_environment(self.manifest, build_metadata=meta, repo_root=REPO_ROOT)
+        self.assertIn("offense-formation.conf", str(cm.exception))
 
 
 if __name__ == "__main__":
