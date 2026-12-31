@@ -76,6 +76,16 @@
       }
     },
     {
+      "name": "e1-bench",
+      "displayName": "Linux x64 Profile E1 (Release, FP-pinned + Catch2 benchmarks)",
+      "inherits": "e1-test",
+      "binaryDir": "${sourceDir}/build-e1-bench",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BATTLEFIELD_BUILD_BENCHMARKS": "ON"
+      }
+    },
+    {
       "name": "legacy-ports-check",
       "displayName": "Linux x64 legacy upstream port link smoke test",
       "inherits": "default",
@@ -113,6 +123,10 @@
       "configurePreset": "e1-test"
     },
     {
+      "name": "e1-bench",
+      "configurePreset": "e1-bench"
+    },
+    {
       "name": "legacy-ports-check",
       "configurePreset": "legacy-ports-check"
     }
@@ -141,6 +155,11 @@
       "output": {
         "outputOnFailure": true
       }
+    },
+    {
+      "name": "e1-bench",
+      "inherits": "e1-test",
+      "configurePreset": "e1-bench"
     }
   ]
 }

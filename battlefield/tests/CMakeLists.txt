@@ -59,3 +59,10 @@ catch_discover_tests(battlefield_tests
     PROPERTIES
         ENVIRONMENT "LC_ALL=C;LANG=C;TZ=UTC"
 )
+
+# Long-running measurements are opt-in and never part of CTest discovery.
+if(BATTLEFIELD_BUILD_BENCHMARKS)
+    add_executable(battlefield_benchmarks benchmark_matches.cpp)
+    target_link_libraries(battlefield_benchmarks PRIVATE battlefield_test_support Catch2::Catch2)
+    target_compile_options(battlefield_benchmarks PRIVATE -Wall -Wextra -Wpedantic)
+endif()

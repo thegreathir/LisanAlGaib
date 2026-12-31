@@ -17,6 +17,7 @@ The E1 triplet and CMake flags disable fast math and floating-point contraction.
 | --- | --- |
 | `e1`, `e1-arm64` | Static runtime with pinned floating-point flags for the selected architecture |
 | `e1-test` | x86-64 E1 runtime, ULG6 and Catch2 snapshot tests |
+| `e1-bench` | x86-64 E1 Release runtime, snapshot tests and a standalone Catch2 benchmark |
 | `default`, `dynamic`, `default-test` | Standard x86-64 vcpkg builds with static, dynamic or test dependencies |
 | `legacy-ports-check` | Optional upstream library link check, run as `./build-legacy-ports/verify_ports_link` after building |
 
@@ -55,6 +56,22 @@ CTest discovers the Catch2 cases. Use `ctest --preset e1-test -N` to list them o
 | [Closed loop](tests/layer4_closed_loop/) | Play from seed with live decisions, then compare all 49 files and canonical diagnostics per seed |
 
 For the closed-loop check the runner uses the frozen server overlay, E1 defaults and installed formations. It reads the expected match outputs only after the match ends. The [state inventory](../docs/STATE_INVENTORY.md) records details that matter when resetting and interleaving players.
+
+## Single-core benchmark
+
+Run from `battlefield/` on Linux. Choose one allowed logical CPU with `taskset -pc $$` and check its core type on hybrid processors. The [performance report](../docs/BENCHMARK.md) used CPU 2. Finish the correctness suite before starting the standalone executable.
+
+```sh
+cmake --preset e1-bench &&
+cmake --build --preset e1-bench &&
+ctest --preset e1-bench -j 8 &&
+LC_ALL=C LANG=C TZ=UTC taskset -c 2 ./build-e1-bench/tests/battlefield_benchmarks \
+    --benchmark-samples 3 2>build-e1-bench/timings.csv
+```
+
+The executable runs both cases by default. Pass `'[throughput]'` or `'[profile]'` to select one. The throughput case defaults to three samples per frozen seed and Catch2 runs additional calibration matches. Each sample includes reset, registration and the complete headless match with 22 live players and both online coaches. Formation loading, kick-table construction and result checks happen outside the timer. The profile case runs one additional match per seed with timers around actor callbacks. Every match must reproduce the indexed score, cycle and round count.
+
+Catch2 prints its summary to stdout. On a successful run stderr contains comma-separated measurements in nanoseconds. Each `match,seed_N,elapsed` row is one measured sample. Each `profile,seed_N,total,players,coaches` row is a separate instrumented match. Subtract player and coach times from that row's total to estimate simulation and runner time, including profiling overhead. If the command fails, check the redirected file for diagnostics and discard incomplete results.
 
 ## Dismissals
 

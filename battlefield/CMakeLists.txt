@@ -7,6 +7,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(BATTLEFIELD_BUILD_TESTS "Build Catch2 unit & frozen snapshot tests" OFF)
+option(BATTLEFIELD_BUILD_BENCHMARKS "Build standalone Catch2 match benchmarks (requires tests)" OFF)
+if(BATTLEFIELD_BUILD_BENCHMARKS AND NOT BATTLEFIELD_BUILD_TESTS)
+    message(FATAL_ERROR "BATTLEFIELD_BUILD_BENCHMARKS requires BATTLEFIELD_BUILD_TESTS and the tests vcpkg feature")
+endif()
 option(BATTLEFIELD_BUILD_ULG6 "Build optional ULG6 game-log serializer" ON)
 option(BATTLEFIELD_BUILD_LEGACY_PORT_TEST "Build legacy upstream port link smoke test" OFF)
 
