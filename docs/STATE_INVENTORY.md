@@ -38,7 +38,7 @@ Living inventory of all mutable static, global, thread-local, singleton, and laz
 - [ ] Full symbol scan (`nm` / Clang AST / grep for `static`, `thread_local`, non-const globals) across `rcssserver` (`src/` + `rcssbase` / `rcssnet` / `rcssclangparser` / `rcssconfparser`)
 - [ ] Full symbol scan across `librcsc` (`rcsc/common/`, `rcsc/player/`, `rcsc/coach/`, `rcsc/clang/`, `rcsc/geom/`, `rcsc/param/`, `rcsc/time/`)
 - [ ] Full symbol scan across `helios-base` (`src/player/`, `src/player/basic_actions/`, `src/player/planner/`, `src/coach/`)
-- [ ] Address-dependent iteration audit (raw-pointer keys in `std::set` / `std::map` / `std::unordered_*`)
+- [ ] Address-dependent iteration audit (raw-pointer keys in `std::set` / `std::map` / `std::unordered_*`) — *Phase 1 partial completion:* `rcssserver` `AudioSenderPlayerv8::M_player_msgs` (`src/audio.h`) and `OnlineCoach::change_player_types` (`src/coach.cpp`) migrated to canonical `(side, unum)` comparators in `0003-deterministic-pointer-order.patch`; remaining `librcsc` / `helios-base` audit pending Phase 2.
 - [ ] Parameter & player-type singleton audit (`ServerParam`, `PlayerParam`, `PlayerTypeSet`)
 
 ---

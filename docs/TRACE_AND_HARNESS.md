@@ -2,7 +2,7 @@
 
 Operational specification for the E1 parity comparator, capture contract, Trace v1 binary format, failure triage procedure, and release certification matrix (distilled from [`SPEC.md`](SPEC.md) §1 and §6).
 
-> **Status:** Implemented in **Phase 0** ([`parity.py`](../parity.py), [`harness/`](../harness/), [`docs/TRACE_V1_SCHEMA.md`](TRACE_V1_SCHEMA.md), [`tests/harness/`](../tests/harness/)).
+> **Status:** Implemented in **Phase 0** ([`parity.py`](../parity.py), [`harness/`](../harness/), [`docs/TRACE_V1_SCHEMA.md`](TRACE_V1_SCHEMA.md), [`tests/harness/`](../tests/harness/)) and extended in **Phase 1** with frozen **D** runner [`run-docker`](../run-docker), `commit_diag.jsonl` permutation/RNG checkpoint verification, proxy jitter hooks, and multi-seed driver [`scripts/verify_d_determinism.py`](../scripts/verify_d_determinism.py).
 
 ---
 

@@ -1,0 +1,128 @@
+diff --git a/src/heteroplayer.cpp b/src/heteroplayer.cpp
+index 3aa06a4..d30ddaa 100644
+--- a/src/heteroplayer.cpp
++++ b/src/heteroplayer.cpp
+@@ -184,6 +184,12 @@ HeteroPlayer::delta( const double & min,
+         }
+         else
+         {
++            if ( ServerParam::instance().deterministicMode() )
++            {
++                std::cerr << "Error: deterministic_mode forbids random_device fallback in HeteroPlayer::delta()"
++                          << std::endl;
++                std::abort();
++            }
+             std::random_device seed_gen;
+             const int seed = seed_gen();
+ 
+diff --git a/src/serverparam.cpp b/src/serverparam.cpp
+index 3516843..9974e35 100644
+--- a/src/serverparam.cpp
++++ b/src/serverparam.cpp
+@@ -962,6 +962,13 @@ ServerParam::addParams()
+     // addParam( "random_seed", M_random_seed, "", 999 );
+     // addParam( "long_kick_power_factor", M_long_kick_power_factor, "", 999 );
+     // addParam( "long_kick_delay", M_long_kick_delay, "", 999 );
++
++    // Profile E1 deterministic reference options (version 1000: omitted from v18/ULG6 wire params)
++    addParam( "random_seed", M_random_seed, "", 1000 );
++    addParam( "deterministic_mode", M_deterministic_mode, "", 1000 );
++    addParam( "deterministic_watchdog_ms", M_deterministic_watchdog_ms, "", 1000 );
++    addParam( "deterministic_diag_log", M_deterministic_diag_log, "", 1000 );
++    addParam( "deterministic_extra_polls", M_deterministic_extra_polls, "", 1000 );
+ }
+ 
+ void
+@@ -1467,6 +1474,12 @@ ServerParam::setDefaults()
+     M_long_kick_power_factor = LONG_KICK_POWER_FACTOR;
+     M_long_kick_delay = LONG_KICK_DELAY;
+ 
++    // Profile E1 deterministic reference options
++    M_deterministic_mode = false;
++    M_deterministic_watchdog_ms = 30000;
++    M_deterministic_diag_log = "";
++    M_deterministic_extra_polls = 0;
++
+     setHalfTime( HALF_TIME );
+     setExtraHalfTime( EXTRA_HALF_TIME );
+     setSlowDownFactor();
+diff --git a/src/serverparam.h b/src/serverparam.h
+index 0470cd1..f0bdaf6 100644
+--- a/src/serverparam.h
++++ b/src/serverparam.h
+@@ -632,6 +632,12 @@ private:
+     double M_land_dist_noise_rate;
+     double M_land_focus_dist_noise_rate;
+ 
++    // Profile E1 deterministic reference options (version 1000: omitted from v18/ULG6 wire params)
++    bool M_deterministic_mode;
++    int M_deterministic_watchdog_ms;
++    std::string M_deterministic_diag_log;
++    int M_deterministic_extra_polls;
++
+ private:
+ 
+     // setters & getters
+@@ -995,6 +1001,12 @@ public:
+     double focusDistNoiseRate() const { return M_focus_dist_noise_rate; }
+     double landDistNoiseRate() const { return M_land_dist_noise_rate; }
+     double landFocusDistNoiseRate() const { return M_land_focus_dist_noise_rate; }
++
++    // Profile E1 deterministic reference options
++    bool deterministicMode() const { return M_deterministic_mode; }
++    int deterministicWatchdogMs() const { return M_deterministic_watchdog_ms; }
++    const std::string & deterministicDiagLog() const { return M_deterministic_diag_log; }
++    int deterministicExtraPolls() const { return M_deterministic_extra_polls; }
+ };
+ 
+ #endif
+diff --git a/src/stadium.cpp b/src/stadium.cpp
+index e355d0f..4f673a2 100644
+--- a/src/stadium.cpp
++++ b/src/stadium.cpp
+@@ -52,6 +52,7 @@
+ #include <iostream>
+ #include <algorithm>
+ #include <chrono>
++#include <limits>
+ #include <thread>
+ 
+ #include <cmath>
+@@ -177,9 +178,35 @@ Stadium::~Stadium()
+ bool
+ Stadium::init()
+ {
+-    M_start_time = std::time( 0 );
++    M_start_time = ServerParam::instance().deterministicMode()
++        ? static_cast< std::time_t >( 0 )
++        : std::time( 0 );
+ 
+-    if ( ServerParam::instance().randomSeed() >= 0 )
++    if ( ServerParam::instance().deterministicMode() )
++    {
++        const int seed = ServerParam::instance().randomSeed();
++        if ( seed < 0 )
++        {
++            std::cerr << "Error: deterministic_mode requires server::random_seed in [0, "
++                      << std::numeric_limits< int >::max() << "], got " << seed << std::endl;
++            disable();
++            return false;
++        }
++        const int hetero_seed = PlayerParam::instance().randomSeed();
++        if ( hetero_seed >= 0 && hetero_seed != seed )
++        {
++            std::cerr << "Error: deterministic_mode requires player::random_seed < 0 (inherit) "
++                      << "or equal to server::random_seed (" << seed << "), got "
++                      << hetero_seed << std::endl;
++            disable();
++            return false;
++        }
++        std::cout << "Using given Simulator Random Seed: " << seed << std::endl;
++        srand( seed );
++        srandom( seed );
++        DefaultRNG::seed( seed );
++    }
++    else if ( ServerParam::instance().randomSeed() >= 0 )
+     {
+         int seed = ServerParam::instance().randomSeed();
+         std::cout << "Using given Simulator Random Seed: " << seed << std::endl;

@@ -1,6 +1,7 @@
 {
   "name": "rcssserver",
   "version-semver": "19.0.0",
+  "port-version": 1,
   "description": "RoboCup Soccer Simulator Server (2D Soccer Simulation League)",
   "homepage": "https://github.com/rcsoccersim/rcssserver",
   "license": "LGPL-3.0-or-later",

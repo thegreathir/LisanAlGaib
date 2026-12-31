@@ -2,7 +2,7 @@
 
 **Maps to:** Milestone 1 & §4 ([`SPEC.md`](../SPEC.md) §3, §4)
 **Runtime:** **D** (minimally patched server, real UDP, independent player & online coach processes)
-**Status:** Not Started
+**Status:** Completed (see [`docs/reports/phase1-d-determinism.md`](../reports/phase1-d-determinism.md) and [`scenarios/e1_d_reference.json`](../../scenarios/e1_d_reference.json))
 
 ---
 

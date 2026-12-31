@@ -6,6 +6,9 @@ vcpkg_from_github(
     HEAD_REF master
     PATCHES
         patches/0001-vcpkg-cmake-support.patch
+        patches/0002-deterministic-seed-contract.patch
+        patches/0003-deterministic-pointer-order.patch
+        patches/0004-deterministic-startup-and-sync-round.patch
 )
 
 vcpkg_cmake_configure(

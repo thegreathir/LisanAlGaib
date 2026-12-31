@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -278,6 +279,12 @@ def validate_run(
 
     checksums = {name: sha256_file(artifacts_dir / name) for name in MANDATORY_ARTIFACTS}
     rcg_summary = {k: v for k, v in rcg_info.items() if k not in ("server_params", "player_params")}
+
+    commit_diag_info: dict[str, Any] | None = None
+    commit_diag_path = diagnostics_dir / "commit_diag.jsonl"
+    if commit_diag_path.is_file():
+        commit_diag_info = _summarize_commit_diag(commit_diag_path)
+
     return {
         "valid": True,
         "artifact_count": len(MANDATORY_ARTIFACTS),
@@ -286,6 +293,84 @@ def validate_run(
         "completion_report": report,
         "trace_stats": trace_stats,
         "checksums": checksums,
+        "commit_diag": commit_diag_info,
+    }
+
+
+def _summarize_commit_diag(path: Path) -> dict[str, Any]:
+    """Validate deterministic commit diagnostics JSONL and hash poll-independent fields."""
+    h = hashlib.sha256()
+    rounds = 0
+    total_polls = 0
+    with path.open("r", encoding="utf-8") as f:
+        for lineno, raw_line in enumerate(f, start=1):
+            line = raw_line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValidationError(f"Malformed JSON in {path.name}:{lineno}: {exc}") from exc
+            for req in ("round", "cycle", "stopped", "playmode", "rng_before", "rng_after", "perm", "dgrams"):
+                if req not in rec:
+                    raise ValidationError(f"Missing key {req!r} in {path.name}:{lineno}")
+            canonical = {
+                "round": rec["round"],
+                "cycle": rec["cycle"],
+                "stopped": rec["stopped"],
+                "playmode": rec["playmode"],
+                "rng_before": rec["rng_before"],
+                "rng_after": rec["rng_after"],
+                "perm": rec["perm"],
+                "dgrams": rec["dgrams"],
+            }
+            h.update(json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+            h.update(b"\n")
+            total_polls += int(rec.get("polls", 0))
+            rounds += 1
+    if rounds == 0:
+        raise ValidationError(f"Empty commit_diag.jsonl: {path}")
+    return {
+        "rounds": rounds,
+        "total_polls": total_polls,
+        "canonical_sha256": h.hexdigest(),
+    }
+
+
+def _compare_commit_diags(path_a: Path, path_b: Path) -> dict[str, Any] | None:
+    """Compare poll-independent commit permutations and RNG checkpoints across two D runs."""
+    if not (path_a.is_file() and path_b.is_file()):
+        return None
+    lines_a = [json.loads(ln) for ln in path_a.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    lines_b = [json.loads(ln) for ln in path_b.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    keys = ("round", "cycle", "stopped", "playmode", "rng_before", "rng_after", "perm", "dgrams")
+    common = min(len(lines_a), len(lines_b))
+    for i in range(common):
+        ca = {k: lines_a[i][k] for k in keys}
+        cb = {k: lines_b[i][k] for k in keys}
+        if ca != cb:
+            return {
+                "equal": False,
+                "rounds_a": len(lines_a),
+                "rounds_b": len(lines_b),
+                "first_diff_round": i,
+                "expected": ca,
+                "actual": cb,
+            }
+    if len(lines_a) != len(lines_b):
+        return {
+            "equal": False,
+            "rounds_a": len(lines_a),
+            "rounds_b": len(lines_b),
+            "first_diff_round": common,
+            "expected": None,
+            "actual": None,
+        }
+    return {
+        "equal": True,
+        "rounds": len(lines_a),
+        "total_polls_a": sum(int(x.get("polls", 0)) for x in lines_a),
+        "total_polls_b": sum(int(x.get("polls", 0)) for x in lines_b),
     }
 
 
@@ -343,14 +428,21 @@ def compare_runs(
                 )
             )
 
+    commit_diag_cmp = _compare_commit_diags(
+        diagnostics_a / "commit_diag.jsonl",
+        diagnostics_b / "commit_diag.jsonl",
+    )
+    commit_diag_ok = True if commit_diag_cmp is None else bool(commit_diag_cmp["equal"])
+
     earliest = min(mismatches, key=lambda m: m.causal_sort_key()) if mismatches else None
     return {
         "pair": f"{label_a} == {label_b}",
-        "equal": len(mismatches) == 0,
+        "equal": len(mismatches) == 0 and commit_diag_ok,
         "files_checked": len(MANDATORY_ARTIFACTS),
         "mismatched_files_count": len(mismatches),
         "earliest_causal_mismatch": earliest.to_dict() if earliest else None,
         "mismatches": [m.to_dict() for m in sorted(mismatches, key=lambda x: x.causal_sort_key())],
+        "commit_diag_comparison": commit_diag_cmp,
         "validation_a": val_a,
         "validation_b": val_b,
     }

@@ -1,0 +1,1004 @@
+diff --git a/src/initsenderonlinecoach.cpp b/src/initsenderonlinecoach.cpp
+index 6550521..57e2a97 100644
+--- a/src/initsenderonlinecoach.cpp
++++ b/src/initsenderonlinecoach.cpp
+@@ -26,6 +26,7 @@
+ #include "initsenderonlinecoach.h"
+ 
+ #include "serializer.h"
++#include "serverparam.h"
+ #include "coach.h"
+ #include "player.h"
+ #include "stadium.h"
+@@ -69,10 +70,14 @@ InitSenderOnlineCoach::~InitSenderOnlineCoach()
+ void
+ InitSenderOnlineCoach::sendPlayerClangVer()
+ {
+-    for ( Stadium::PlayerCont::const_reference p : stadium().remotePlayers() )
++    const Stadium::PlayerCont & cont = ServerParam::instance().deterministicMode()
++        ? stadium().players()
++        : stadium().remotePlayers();
++    for ( Stadium::PlayerCont::const_reference p : cont )
+     {
+-        if ( p->clangMinVer() != 0
+-             || p->clangMaxVer() != 0 )
++        if ( p && p->isEnabled()
++             && ( p->clangMinVer() != 0
++                  || p->clangMaxVer() != 0 ) )
+         {
+             sendPlayerClangVer( *p );
+         }
+diff --git a/src/main.cpp b/src/main.cpp
+index 0599384..91cf052 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -99,7 +99,9 @@ main( int argc, char *argv[] )
+ 
+     timer->run();
+ 
++    const bool fatal_error = Std.hasFatalError();
++
+     ServerParam::instance().clear();
+ 
+-    return 0;
++    return fatal_error ? 1 : 0;
+ }
+diff --git a/src/remoteclient.cpp b/src/remoteclient.cpp
+index b3e69c1..8e7bd20 100644
+--- a/src/remoteclient.cpp
++++ b/src/remoteclient.cpp
+@@ -189,6 +189,39 @@ RemoteClient::recv()
+     return -1;
+ }
+ 
++int
++RemoteClient::recvRaw( char * buffer,
++                       const size_t max_len )
++{
++    if ( M_socket.isConnected() )
++    {
++        std::memset( buffer, 0, sizeof( char ) * max_len );
++
++        size_t len = max_len;
++        int ret = M_socket.recv( buffer, len );
++
++        if ( ret == -1 && errno != EWOULDBLOCK )
++        {
++            if ( errno != ECONNREFUSED )
++            {
++                std::cerr << __FILE__ << ": " << __LINE__
++                          << ": Error receiving from socket: "
++                          << strerror( errno ) << std::endl;
++            }
++            close();
++        }
++        return ret;
++    }
++    return -1;
++}
++
++void
++RemoteClient::replayRawMsg( char * msg,
++                            const size_t & len )
++{
++    processMsg( msg, len );
++}
++
+ void
+ RemoteClient::undedicatedRecv( char * msg,
+                                const size_t & len )
+diff --git a/src/remoteclient.h b/src/remoteclient.h
+index a260696..3e06bd0 100644
+--- a/src/remoteclient.h
++++ b/src/remoteclient.h
+@@ -68,6 +68,12 @@ public:
+ 
+     int recv();
+ 
++    int recvRaw( char * buffer,
++                 const size_t max_len );
++
++    void replayRawMsg( char * msg,
++                       const size_t & len );
++
+     void undedicatedRecv( char * msg,
+                           const size_t & len );
+ 
+diff --git a/src/stadium.cpp b/src/stadium.cpp
+index 4f673a2..b5f5393 100644
+--- a/src/stadium.cpp
++++ b/src/stadium.cpp
+@@ -65,6 +65,9 @@
+ 
+ Stadium::Stadium()
+     : M_alive( true ),
++      M_fatal_error( false ),
++      M_det_time_over_drained( false ),
++      M_det_round_ordinal( 0 ),
+       M_ball( nullptr ),
+       M_players( MAX_PLAYER*2, static_cast< Player * >( 0 ) ),
+       M_coach( nullptr ),
+@@ -2104,6 +2107,12 @@ Stadium::sendRefereeAudio( const char * msg )
+             m->sendMsg( MSG_BOARD, buf );
+         }
+     }
++    if ( ServerParam::instance().deterministicMode()
++         && ( ! std::strcmp( msg, "time_up" )
++              || ! std::strcmp( msg, "time_up_without_a_team" ) ) )
++    {
++        doOnDeterministicTimeOver();
++    }
+ }
+ 
+ 
+@@ -2215,13 +2224,11 @@ Stadium::sendCoachStdAudio( const OnlineCoach & coach,
+ 
+ 
+ void
+-Stadium::doRecvFromClients()
++Stadium::applyDelayedLongKicks()
+ {
+     static int s_time = 0;
+     static int s_stoppage_time = 0;
+ 
+-    const std::chrono::system_clock::time_point start_time = std::chrono::system_clock::now();
+-
+     //
+     // delayed effects
+     //
+@@ -2238,6 +2245,14 @@ Stadium::doRecvFromClients()
+             p->doLongKick();
+         }
+     }
++}
++
++void
++Stadium::doRecvFromClients()
++{
++    const std::chrono::system_clock::time_point start_time = std::chrono::system_clock::now();
++
++    applyDelayedLongKicks();
+ 
+     //
+     // receive message and process commands
+@@ -2419,6 +2434,11 @@ Stadium::doSendCoachMessages()
+ bool
+ Stadium::doSendThink()
+ {
++    if ( ServerParam::instance().deterministicMode() )
++    {
++        return doDeterministicSendThink();
++    }
++
+     const char * think_command = "(think)";
+     const double max_msec_waited = 25 * 50;
+     const int max_cycles_missed = 20;
+@@ -2580,6 +2600,731 @@ Stadium::doSendThink()
+     return shutdown;
+ }
+ 
++namespace {
++
++bool
++scan_top_level_markers( const char * buf,
++                        const size_t len,
++                        bool & saw_done,
++                        bool & saw_bye,
++                        int & done_count )
++{
++    saw_done = false;
++    saw_bye = false;
++    done_count = 0;
++
++    size_t eff_len = len;
++    while ( eff_len > 0 && buf[eff_len - 1] == '\0' )
++    {
++        --eff_len;
++    }
++    if ( eff_len == 0 )
++    {
++        return false;
++    }
++    for ( size_t k = 0; k < eff_len; ++k )
++    {
++        if ( buf[k] == '\0' )
++        {
++            return false;
++        }
++    }
++
++    size_t pos = 0;
++    int expr_count = 0;
++    while ( pos < eff_len )
++    {
++        while ( pos < eff_len && std::isspace( static_cast< unsigned char >( buf[pos] ) ) )
++        {
++            ++pos;
++        }
++        if ( pos >= eff_len )
++        {
++            break;
++        }
++        if ( buf[pos] != '(' )
++        {
++            return false;
++        }
++        ++expr_count;
++        ++pos;
++
++        // Extract top-level command head atom
++        while ( pos < eff_len && std::isspace( static_cast< unsigned char >( buf[pos] ) ) )
++        {
++            ++pos;
++        }
++        const size_t head_start = pos;
++        while ( pos < eff_len
++                && ! std::isspace( static_cast< unsigned char >( buf[pos] ) )
++                && buf[pos] != '('
++                && buf[pos] != ')'
++                && buf[pos] != '"' )
++        {
++            ++pos;
++        }
++        const std::string head( buf + head_start, pos - head_start );
++
++        // Walk to matching closing parenthesis, respecting quoted strings
++        int depth = 1;
++        bool in_quote = false;
++        bool escape = false;
++        while ( pos < eff_len && depth > 0 )
++        {
++            const char c = buf[pos++];
++            if ( in_quote )
++            {
++                if ( escape )
++                {
++                    escape = false;
++                }
++                else if ( c == '\\' )
++                {
++                    escape = true;
++                }
++                else if ( c == '"' )
++                {
++                    in_quote = false;
++                }
++            }
++            else
++            {
++                if ( c == '"' )
++                {
++                    in_quote = true;
++                }
++                else if ( c == '(' )
++                {
++                    ++depth;
++                }
++                else if ( c == ')' )
++                {
++                    --depth;
++                }
++            }
++        }
++        if ( depth != 0 || in_quote )
++        {
++            return false;
++        }
++
++        if ( head == "done" )
++        {
++            saw_done = true;
++            ++done_count;
++        }
++        else if ( head == "bye" )
++        {
++            saw_bye = true;
++        }
++    }
++
++    return expr_count > 0;
++}
++
++bool
++drain_client_round( RemoteClient & client,
++                    const char * role_label,
++                    const int idx,
++                    const bool expect_bye_only,
++                    std::vector< std::string > & queue,
++                    bool & completed,
++                    std::string & err_out )
++{
++    char buf[MaxMesg + 1];
++    int ret = 0;
++    while ( ( ret = client.recvRaw( buf, MaxMesg ) ) > 0 )
++    {
++        if ( ! expect_bye_only && completed )
++        {
++            err_out = std::string( "duplicate or post-(done) datagram from " ) + role_label + " " + std::to_string( idx );
++            return false;
++        }
++        bool saw_done = false;
++        bool saw_bye = false;
++        int done_count = 0;
++        if ( ! scan_top_level_markers( buf, static_cast< size_t >( ret ), saw_done, saw_bye, done_count ) )
++        {
++            err_out = std::string( "malformed command framing from " ) + role_label + " " + std::to_string( idx );
++            return false;
++        }
++        if ( ! expect_bye_only )
++        {
++            if ( done_count > 1 )
++            {
++                err_out = std::string( "multiple (done) markers in datagram from " ) + role_label + " " + std::to_string( idx );
++                return false;
++            }
++            if ( saw_bye )
++            {
++                err_out = std::string( "premature (bye) before time_over from " ) + role_label + " " + std::to_string( idx );
++                return false;
++            }
++            queue.emplace_back( buf, static_cast< size_t >( ret ) );
++            if ( saw_done )
++            {
++                completed = true;
++            }
++        }
++        else
++        {
++            queue.emplace_back( buf, static_cast< size_t >( ret ) );
++            if ( saw_bye )
++            {
++                completed = true;
++            }
++        }
++    }
++    if ( ! client.connected() )
++    {
++        if ( expect_bye_only )
++        {
++            completed = true;
++            return true;
++        }
++        err_out = std::string( role_label ) + " socket closed before time_over: idx=" + std::to_string( idx );
++        return false;
++    }
++    return true;
++}
++
++void
++replay_client_queue( RemoteClient & client,
++                     const std::vector< std::string > & queue )
++{
++    for ( const std::string & dgram : queue )
++    {
++        std::vector< char > buf( dgram.size() + 1, '\0' );
++        std::memcpy( buf.data(), dgram.data(), dgram.size() );
++        client.replayRawMsg( buf.data(), dgram.size() );
++    }
++}
++
++} // namespace
++
++void
++Stadium::failDeterministic( const std::string & reason )
++{
++    std::cerr << "ERROR [deterministic_mode]: " << reason << std::endl;
++    M_fatal_error = true;
++    disable();
++}
++
++void
++Stadium::canonicalizeDeterministicContainers()
++{
++    M_remote_players.clear();
++    M_remote_players.reserve( MAX_PLAYER * 2 );
++    for ( int i = 0; i < MAX_PLAYER * 2; ++i )
++    {
++        M_remote_players.push_back( M_players[i] );
++    }
++
++    M_remote_online_coaches.clear();
++    M_remote_online_coaches.push_back( M_olcoaches[0] );
++    M_remote_online_coaches.push_back( M_olcoaches[1] );
++
++    M_listeners.clear();
++    M_listeners.reserve( MAX_PLAYER * 2 + 2 );
++    for ( int i = 0; i < MAX_PLAYER * 2; ++i )
++    {
++        M_listeners.push_back( M_players[i] );
++    }
++    M_listeners.push_back( M_olcoaches[0] );
++    M_listeners.push_back( M_olcoaches[1] );
++
++    M_movable_objects.clear();
++    M_movable_objects.reserve( MAX_PLAYER * 2 + 1 );
++    M_movable_objects.push_back( M_ball );
++    for ( int i = 0; i < MAX_PLAYER * 2; ++i )
++    {
++        M_movable_objects.push_back( M_players[i] );
++    }
++
++    M_shuffle_players = M_players;
++}
++
++void
++Stadium::doWaitForDeterministicRoster()
++{
++    const ServerParam & SP = ServerParam::instance();
++    if ( ! SP.deterministicMode() )
++    {
++        return;
++    }
++
++    if ( SP.fullstateLeft() || SP.fullstateRight() )
++    {
++        failDeterministic( "fullstate_l/fullstate_r forbidden in deterministic_mode" );
++        return;
++    }
++    if ( SP.coachMode() || SP.coachWithRefereeMode() )
++    {
++        failDeterministic( "offline coach/trainer forbidden in deterministic_mode" );
++        return;
++    }
++    if ( SP.maxMonitors() != 0 )
++    {
++        failDeterministic( "monitors must be disabled (max_monitors=0) in deterministic_mode" );
++        return;
++    }
++    if ( SP.sendComms() )
++    {
++        failDeterministic( "send_comms must be false in deterministic_mode" );
++        return;
++    }
++
++    if ( ! SP.deterministicDiagLog().empty() )
++    {
++        M_det_diag_stream.open( SP.deterministicDiagLog(), std::ios::out | std::ios::trunc );
++        if ( ! M_det_diag_stream.is_open() )
++        {
++            failDeterministic( "failed to open deterministic_diag_log: " + SP.deterministicDiagLog() );
++            return;
++        }
++    }
++
++    std::cout << "Waiting for players to connect" << std::endl;
++
++    const auto start_tp = std::chrono::steady_clock::now();
++    const int watchdog_ms = std::max( 100, SP.deterministicWatchdogMs() );
++
++    while ( M_alive )
++    {
++        // 1. Reject any offline coach/trainer traffic fail-closed
++        {
++            char message[MaxMesg];
++            std::memset( message, 0, sizeof( message ) );
++            rcss::net::Addr cli_addr;
++            if ( M_offline_coach_socket.recv( message, MaxMesg, cli_addr ) > 0 )
++            {
++                sendToCoach( "(error connected_offline_coach_without_coach_mode)", cli_addr );
++                failDeterministic( "forbidden offline coach/trainer connection attempt on port 6001" );
++                return;
++            }
++        }
++
++        // 2. Accept player init packets (NO monitors, NO shuffling, NO DefaultRNG)
++        while ( true )
++        {
++            char message[MaxMesg];
++            std::memset( message, 0, sizeof( message ) );
++            rcss::net::Addr cli_addr;
++            int len = M_player_socket.recv( message, MaxMesg, cli_addr );
++            if ( len <= 0 )
++            {
++                break;
++            }
++            if ( message[len - 1] == '\n' )
++            {
++                --len;
++            }
++            message[len] = '\0';
++            if ( ! std::strncmp( message, "(dispinit", 9 ) )
++            {
++                sendToPlayer( "(error no_more_monitor)", cli_addr );
++                failDeterministic( "forbidden monitor connection attempt in deterministic_mode" );
++                return;
++            }
++            parsePlayerInit( message, cli_addr );
++        }
++
++        // 3. Accept online coach init packets (NO shuffling, NO DefaultRNG)
++        while ( true )
++        {
++            char message[MaxMesg];
++            std::memset( message, 0, sizeof( message ) );
++            rcss::net::Addr cli_addr;
++            int len = M_online_coach_socket.recv( message, MaxMesg, cli_addr );
++            if ( len <= 0 )
++            {
++                break;
++            }
++            if ( message[len - 1] == '\n' )
++            {
++                --len;
++            }
++            message[len] = '\0';
++            parseOnlineCoachInit( message, cli_addr );
++        }
++
++        // 4. Drain initial setup commands (ear, clang, eye) in canonical order without shuffling/RNG
++        for ( int i = 0; i < MAX_PLAYER * 2; ++i )
++        {
++            if ( M_players[i]->isEnabled() )
++            {
++                while ( M_players[i]->recv() > 0 ) { }
++                if ( ! M_players[i]->connected() )
++                {
++                    failDeterministic( "player disconnected during deterministic startup: idx=" + std::to_string( i ) );
++                    return;
++                }
++            }
++        }
++        for ( int i = 0; i < 2; ++i )
++        {
++            if ( M_olcoaches[i]->assigned() )
++            {
++                while ( M_olcoaches[i]->recv() > 0 ) { }
++                if ( ! M_olcoaches[i]->connected() )
++                {
++                    failDeterministic( "online coach disconnected during deterministic startup: idx=" + std::to_string( i ) );
++                    return;
++                }
++            }
++        }
++
++        // 5. Check full 24-agent readiness: all 22 players enabled + clang negotiated; both coaches eye on
++        bool all_ready = true;
++        for ( int i = 0; i < MAX_PLAYER * 2; ++i )
++        {
++            if ( ! M_players[i]->isEnabled()
++                 || ! M_players[i]->connected()
++                 || M_players[i]->clangMaxVer() <= 0 )
++            {
++                all_ready = false;
++                break;
++            }
++        }
++        if ( all_ready )
++        {
++            for ( int i = 0; i < 2; ++i )
++            {
++                if ( ! M_olcoaches[i]->assigned()
++                     || ! M_olcoaches[i]->connected()
++                     || ! M_olcoaches[i]->isEyeOn() )
++                {
++                    all_ready = false;
++                    break;
++                }
++            }
++        }
++
++        if ( all_ready )
++        {
++            canonicalizeDeterministicContainers();
++            std::cout << "Deterministic 24-agent roster ready" << std::endl;
++            return;
++        }
++
++        const auto elapsed_ms = std::chrono::duration_cast< std::chrono::milliseconds >(
++            std::chrono::steady_clock::now() - start_tp ).count();
++        if ( elapsed_ms > watchdog_ms )
++        {
++            failDeterministic( "startup watchdog expired (" + std::to_string( elapsed_ms )
++                               + "ms > " + std::to_string( watchdog_ms )
++                               + "ms) before 24-agent roster became ready" );
++            return;
++        }
++
++        std::this_thread::sleep_for( std::chrono::microseconds( 200 ) );
++    }
++}
++
++bool
++Stadium::doOnDeterministicTimeOver()
++{
++    const ServerParam & SP = ServerParam::instance();
++    if ( ! SP.deterministicMode()
++         || M_det_time_over_drained )
++    {
++        return false;
++    }
++    if ( M_remote_players.empty() && M_remote_online_coaches.empty() )
++    {
++        return false;
++    }
++
++    M_det_time_over_drained = true;
++
++    std::vector< std::vector< std::string > > player_queues( MAX_PLAYER * 2 );
++    std::vector< std::vector< std::string > > coach_queues( 2 );
++    bool player_bye[MAX_PLAYER * 2] = {};
++    bool coach_bye[2] = {};
++
++    const auto start_tp = std::chrono::steady_clock::now();
++    const int watchdog_ms = std::max( 100, SP.deterministicWatchdogMs() );
++
++    while ( M_alive )
++    {
++        std::string err;
++        for ( int i = 0; i < MAX_PLAYER * 2; ++i )
++        {
++            if ( ! M_players[i]->isEnabled() || ! M_players[i]->connected() )
++            {
++                player_bye[i] = true;
++                continue;
++            }
++            if ( ! drain_client_round( *M_players[i], "player", i, true, player_queues[i], player_bye[i], err ) )
++            {
++                failDeterministic( err );
++                return true;
++            }
++        }
++        for ( int i = 0; i < 2; ++i )
++        {
++            if ( ! M_olcoaches[i]->assigned() || ! M_olcoaches[i]->connected() )
++            {
++                coach_bye[i] = true;
++                continue;
++            }
++            if ( ! drain_client_round( *M_olcoaches[i], "online coach", i, true, coach_queues[i], coach_bye[i], err ) )
++            {
++                failDeterministic( err );
++                return true;
++            }
++        }
++
++        bool all_bye = true;
++        for ( int i = 0; i < MAX_PLAYER * 2 && all_bye; ++i )
++        {
++            if ( ! player_bye[i] ) all_bye = false;
++        }
++        for ( int i = 0; i < 2 && all_bye; ++i )
++        {
++            if ( ! coach_bye[i] ) all_bye = false;
++        }
++        if ( all_bye )
++        {
++            break;
++        }
++
++        const auto elapsed_ms = std::chrono::duration_cast< std::chrono::milliseconds >(
++            std::chrono::steady_clock::now() - start_tp ).count();
++        if ( elapsed_ms > watchdog_ms )
++        {
++            failDeterministic( "time_over (bye) drain watchdog expired (" + std::to_string( elapsed_ms ) + "ms)" );
++            return true;
++        }
++
++        std::this_thread::sleep_for( std::chrono::microseconds( 200 ) );
++    }
++
++    // Commit shutdown (bye) messages in canonical order so all 24 agents disable cleanly
++    for ( int i = 0; i < MAX_PLAYER * 2; ++i )
++    {
++        replay_client_queue( *M_players[i], player_queues[i] );
++    }
++    for ( int i = 0; i < 2; ++i )
++    {
++        replay_client_queue( *M_olcoaches[i], coach_queues[i] );
++    }
++    removeDisconnectedClients();
++    if ( M_det_diag_stream.is_open() )
++    {
++        M_det_diag_stream.flush();
++    }
++    return true;
++}
++
++bool
++Stadium::doDeterministicSendThink()
++{
++    const ServerParam & SP = ServerParam::instance();
++
++    // After PM_TimeOver all 24 clients have cleanly sent (bye) and disconnected;
++    // advance remaining game_over_wait ticks without sleeping or polling.
++    if ( M_playmode == PM_TimeOver
++         && M_remote_players.empty()
++         && M_remote_online_coaches.empty() )
++    {
++        return false;
++    }
++
++    for ( int i = 0; i < MAX_PLAYER * 2; ++i )
++    {
++        if ( ! M_players[i]->isEnabled() || ! M_players[i]->connected() )
++        {
++            failDeterministic( "missing/disconnected player before time_over: idx=" + std::to_string( i ) );
++            return true;
++        }
++    }
++    for ( int i = 0; i < 2; ++i )
++    {
++        if ( ! M_olcoaches[i]->assigned() || ! M_olcoaches[i]->connected() || ! M_olcoaches[i]->isEyeOn() )
++        {
++            failDeterministic( "missing/disconnected online coach before time_over: idx=" + std::to_string( i ) );
++            return true;
++        }
++    }
++
++    const char * think_command = "(think)";
++    for ( int i = 0; i < MAX_PLAYER * 2; ++i )
++    {
++        M_players[i]->send( think_command );
++    }
++    for ( int i = 0; i < 2; ++i )
++    {
++        M_olcoaches[i]->send( think_command );
++    }
++
++    std::vector< std::vector< std::string > > player_queues( MAX_PLAYER * 2 );
++    std::vector< std::vector< std::string > > coach_queues( 2 );
++    bool player_done[MAX_PLAYER * 2] = {};
++    bool coach_done[2] = {};
++
++    int poll_iterations = 0;
++    int extra_polls_remaining = std::max( 0, SP.deterministicExtraPolls() );
++    const auto start_tp = std::chrono::steady_clock::now();
++    const int watchdog_ms = std::max( 100, SP.deterministicWatchdogMs() );
++
++    while ( true )
++    {
++        ++poll_iterations;
++
++        // Fail-closed on any unexpected init/offline-coach traffic after roster lock
++        {
++            char tmp[MaxMesg];
++            rcss::net::Addr cli_addr;
++            if ( M_player_socket.recv( tmp, MaxMesg, cli_addr ) > 0 )
++            {
++                failDeterministic( "unexpected datagram on player init port after roster lock" );
++                return true;
++            }
++            if ( M_online_coach_socket.recv( tmp, MaxMesg, cli_addr ) > 0 )
++            {
++                failDeterministic( "unexpected datagram on online coach init port after roster lock" );
++                return true;
++            }
++            if ( M_offline_coach_socket.recv( tmp, MaxMesg, cli_addr ) > 0 )
++            {
++                failDeterministic( "forbidden datagram on offline coach port 6001" );
++                return true;
++            }
++        }
++
++        // Poll-isolated intake: drain raw UDP datagrams into per-client queues
++        // without invoking gameplay handlers, shuffling, or touching DefaultRNG.
++        std::string err;
++        for ( int i = 0; i < MAX_PLAYER * 2; ++i )
++        {
++            if ( ! drain_client_round( *M_players[i], "player", i, false, player_queues[i], player_done[i], err ) )
++            {
++                failDeterministic( err );
++                return true;
++            }
++        }
++        for ( int i = 0; i < 2; ++i )
++        {
++            if ( ! drain_client_round( *M_olcoaches[i], "online coach", i, false, coach_queues[i], coach_done[i], err ) )
++            {
++                failDeterministic( err );
++                return true;
++            }
++        }
++
++        bool all_done = true;
++        for ( int i = 0; i < MAX_PLAYER * 2 && all_done; ++i )
++        {
++            if ( ! player_done[i] ) all_done = false;
++        }
++        for ( int i = 0; i < 2 && all_done; ++i )
++        {
++            if ( ! coach_done[i] ) all_done = false;
++        }
++
++        if ( all_done )
++        {
++            if ( extra_polls_remaining > 0 )
++            {
++                --extra_polls_remaining;
++                continue;
++            }
++            break;
++        }
++
++        const auto elapsed_ms = std::chrono::duration_cast< std::chrono::milliseconds >(
++            std::chrono::steady_clock::now() - start_tp ).count();
++        if ( elapsed_ms > watchdog_ms )
++        {
++            std::ostringstream oss;
++            oss << "round watchdog expired (" << elapsed_ms << "ms > " << watchdog_ms
++                << "ms) at time=" << M_time << " stopped=" << M_stoppage_time << " missing:";
++            for ( int i = 0; i < MAX_PLAYER * 2; ++i )
++            {
++                if ( ! player_done[i] )
++                {
++                    char lbl[8];
++                    std::snprintf( lbl, sizeof( lbl ), " %c%02d",
++                                   ( i < MAX_PLAYER ? 'L' : 'R' ), ( i % MAX_PLAYER ) + 1 );
++                    oss << lbl;
++                }
++            }
++            for ( int i = 0; i < 2; ++i )
++            {
++                if ( ! coach_done[i] )
++                {
++                    oss << ( i == 0 ? " LC" : " RC" );
++                }
++            }
++            failDeterministic( oss.str() );
++            return true;
++        }
++
++        std::this_thread::sleep_for( std::chrono::microseconds( SP.synchMicroSleep() ) );
++    }
++
++    // ---- Single atomic commit of the completed 24-agent input round ----
++    applyDelayedLongKicks();
++
++    PlayerCont commit_players = M_players;
++    std::shuffle( commit_players.begin(), commit_players.end(), DefaultRNG::instance() );
++
++    DefaultRNG::Engine rng_snap_before = DefaultRNG::instance();
++    const std::uint32_t rng_chk_before = rng_snap_before();
++
++    for ( Player * p : commit_players )
++    {
++        const int idx = ( p->side() == LEFT ? 0 : MAX_PLAYER ) + ( p->unum() - 1 );
++        replay_client_queue( *p, player_queues[idx] );
++    }
++    for ( int i = 0; i < 2; ++i )
++    {
++        replay_client_queue( *M_olcoaches[i], coach_queues[i] );
++    }
++
++    removeDisconnectedClients();
++
++    DefaultRNG::Engine rng_snap_after = DefaultRNG::instance();
++    const std::uint32_t rng_chk_after = rng_snap_after();
++
++    if ( M_det_diag_stream.is_open() )
++    {
++        M_det_diag_stream << "{\"round\":" << M_det_round_ordinal
++                          << ",\"cycle\":" << M_time
++                          << ",\"stopped\":" << M_stoppage_time
++                          << ",\"playmode\":" << static_cast< int >( M_playmode )
++                          << ",\"rng_before\":" << rng_chk_before
++                          << ",\"rng_after\":" << rng_chk_after
++                          << ",\"polls\":" << poll_iterations
++                          << ",\"perm\":[";
++        for ( size_t k = 0; k < commit_players.size(); ++k )
++        {
++            if ( k > 0 ) M_det_diag_stream << ',';
++            char lbl[8];
++            std::snprintf( lbl, sizeof( lbl ), "%c%02d",
++                           ( commit_players[k]->side() == LEFT ? 'L' : 'R' ),
++                           commit_players[k]->unum() );
++            M_det_diag_stream << '"' << lbl << '"';
++        }
++        M_det_diag_stream << "],\"dgrams\":{";
++        for ( int i = 0; i < MAX_PLAYER * 2; ++i )
++        {
++            if ( i > 0 ) M_det_diag_stream << ',';
++            char lbl[8];
++            std::snprintf( lbl, sizeof( lbl ), "%c%02d",
++                           ( i < MAX_PLAYER ? 'L' : 'R' ), ( i % MAX_PLAYER ) + 1 );
++            M_det_diag_stream << '"' << lbl << "\":" << player_queues[i].size();
++        }
++        M_det_diag_stream << ",\"LC\":" << coach_queues[0].size()
++                          << ",\"RC\":" << coach_queues[1].size()
++                          << "}}\n";
++    }
++
++    ++M_det_round_ordinal;
++    return false;
++}
++
+ 
+ 
+ namespace {
+@@ -3171,6 +3916,11 @@ Stadium::finalize( const std::string & msg )
+         s_first = false;
+         killTeams();
+         std::cout << '\n' << msg << '\n';
++        if ( M_det_diag_stream.is_open() )
++        {
++            M_det_diag_stream.flush();
++            M_det_diag_stream.close();
++        }
+         Logger::instance().close( *this );
+         saveResults();
+         disable();
+diff --git a/src/stadium.h b/src/stadium.h
+index e9f02ea..b847a96 100644
+--- a/src/stadium.h
++++ b/src/stadium.h
+@@ -34,6 +34,8 @@
+ #include <rcss/net/udpsocket.hpp>
+ 
+ #include <cstdio>
++#include <cstdint>
++#include <fstream>
+ #include <string>
+ #include <vector>
+ #include <list>
+@@ -83,9 +85,14 @@ protected:
+     void doSendCoachMessages() override;
+     bool doSendThink() override;
+     void doQuit() override;
++    void doWaitForDeterministicRoster() override;
+ 
+ protected:
+     bool M_alive;
++    bool M_fatal_error;
++    bool M_det_time_over_drained;
++    std::uint64_t M_det_round_ordinal;
++    std::ofstream M_det_diag_stream;
+ 
+     rcss::net::UDPSocket M_player_socket;
+     rcss::net::UDPSocket M_offline_coach_socket;
+@@ -155,6 +162,11 @@ public:
+           return M_alive;
+       }
+ 
++    bool hasFatalError() const
++      {
++          return M_fatal_error;
++      }
++
+     PlayMode playmode() const
+       {
+           return M_playmode;
+@@ -309,6 +321,11 @@ private:
+                                    const rcss::net::Addr & addr );
+ 
+     void removeDisconnectedClients();
++    void applyDelayedLongKicks();
++    void failDeterministic( const std::string & reason );
++    void canonicalizeDeterministicContainers();
++    bool doOnDeterministicTimeOver();
++    bool doDeterministicSendThink();
+ 
+     void step();
+ 
+diff --git a/src/synctimer.cpp b/src/synctimer.cpp
+index a368407..f65dc7f 100644
+--- a/src/synctimer.cpp
++++ b/src/synctimer.cpp
+@@ -52,6 +52,8 @@ SyncTimer::run()
+         q_svt  = ServerParam::instance().lcmStep()/ServerParam::instance().coachVisualStep();
+     bool sent_synch_see = false;
+ 
++    getTimeableRef().waitForDeterministicRoster();
++
+     while ( getTimeableRef().alive() )
+     {
+         lcmt += TIMEDELTA;
+diff --git a/src/timeable.h b/src/timeable.h
+index f5e72ba..083640d 100644
+--- a/src/timeable.h
++++ b/src/timeable.h
+@@ -40,6 +40,7 @@ public:
+     bool sendThink()         { return doSendThink();  }
+     void quit()              { doQuit();              }
+     bool alive() { return isAlive(); }
++    void waitForDeterministicRoster() { doWaitForDeterministicRoster(); }
+ 
+ protected:
+ 
+@@ -53,6 +54,7 @@ protected:
+     virtual bool doSendThink()         = 0;
+     virtual void doQuit()              = 0;
+     virtual bool isAlive() = 0;
++    virtual void doWaitForDeterministicRoster() {}
+ };
+ 
+ #endif
