@@ -26,7 +26,8 @@ vcpkg_copy_tools(
     AUTO_CLEAN
 )
 
-# Stage runtime scripts, configs, and formations alongside the agent binaries in tools/${PORT}/
+# Stage runtime launcher scripts and sample configs alongside agent binaries in tools/${PORT}/
+# Formations remain installed once under share/${PORT}/ (exported via HELIOS_BASE_DATADIR) with zero duplication.
 if(EXISTS "${CURRENT_PACKAGES_DIR}/share/helios-base/runtime")
     file(COPY "${CURRENT_PACKAGES_DIR}/share/helios-base/runtime/"
         DESTINATION "${CURRENT_PACKAGES_DIR}/tools/${PORT}"

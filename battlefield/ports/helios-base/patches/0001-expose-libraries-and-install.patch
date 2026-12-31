@@ -31,12 +31,13 @@ index 529814b..ecebccb 100644
  
  # config.h is generated only in the build directory. The top of the source
  # tree is not added to the include paths, so that config.h made there by the
-@@ -125,6 +143,28 @@ message(STATUS "  BUILD_TYPE=${CMAKE_BUILD_TYPE}")
+@@ -125,6 +143,30 @@ message(STATUS "  BUILD_TYPE=${CMAKE_BUILD_TYPE}")
  # sub directories
  add_subdirectory(src)
  
 +# CMake package configuration files (lib/cmake/helios-base)
 +set(HELIOS_BASE_CONFIG_INSTALL_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/helios-base")
++set(HELIOS_BASE_DATADIR "${CMAKE_INSTALL_DATADIR}/helios-base")
 +install(EXPORT helios-baseTargets
 +  NAMESPACE helios-base::
 +  DESTINATION "${HELIOS_BASE_CONFIG_INSTALL_DIR}"
@@ -45,6 +46,7 @@ index 529814b..ecebccb 100644
 +  ${PROJECT_SOURCE_DIR}/cmake/helios-baseConfig.cmake.in
 +  ${PROJECT_BINARY_DIR}/helios-baseConfig.cmake
 +  INSTALL_DESTINATION "${HELIOS_BASE_CONFIG_INSTALL_DIR}"
++  PATH_VARS HELIOS_BASE_DATADIR
 +)
 +write_basic_package_version_file(
 +  ${PROJECT_BINARY_DIR}/helios-baseConfigVersion.cmake
@@ -65,11 +67,13 @@ new file mode 100644
 index 0000000..1330e7e
 --- /dev/null
 +++ b/cmake/helios-baseConfig.cmake.in
-@@ -0,0 +1,8 @@
+@@ -0,0 +1,10 @@
 +@PACKAGE_INIT@
 +
 +include(CMakeFindDependencyMacro)
 +find_dependency(librcsc 20261229.01 CONFIG)
++
++set_and_check(HELIOS_BASE_DATADIR "@PACKAGE_HELIOS_BASE_DATADIR@")
 +
 +include("${CMAKE_CURRENT_LIST_DIR}/helios-baseTargets.cmake")
 +
@@ -78,12 +82,12 @@ diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
 index 2770e58..eee61f6 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -87,3 +87,25 @@ foreach(name IN LISTS HELIOS_BASE_RUN_LINKS)
+@@ -87,3 +87,26 @@ foreach(name IN LISTS HELIOS_BASE_RUN_LINKS)
    endif()
    file(CREATE_LINK ${_helios_base_target} ${_helios_base_link} SYMBOLIC)
  endforeach()
 +
-+# Install runtime scripts, configuration files, and formations
++# Install runtime scripts and sample configuration files
 +set(HELIOS_BASE_RUNTIME_INSTALL_DIR "${CMAKE_INSTALL_DATADIR}/helios-base/runtime")
 +install(PROGRAMS
 +  ${PROJECT_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/start.sh
@@ -98,11 +102,12 @@ index 2770e58..eee61f6 100644
 +  ${CMAKE_CURRENT_SOURCE_DIR}/coach.conf
 +  DESTINATION "${HELIOS_BASE_RUNTIME_INSTALL_DIR}"
 +)
++# Install formations once in the canonical data directory (share/helios-base/)
 +install(DIRECTORY
 +  ${CMAKE_CURRENT_SOURCE_DIR}/formations-dt
 +  ${CMAKE_CURRENT_SOURCE_DIR}/formations-keeper
 +  ${CMAKE_CURRENT_SOURCE_DIR}/formations-taker
-+  DESTINATION "${HELIOS_BASE_RUNTIME_INSTALL_DIR}"
++  DESTINATION "${CMAKE_INSTALL_DATADIR}/helios-base"
 +)
 diff --git a/src/coach/CMakeLists.txt b/src/coach/CMakeLists.txt
 index 445f136..90c1d7e 100644

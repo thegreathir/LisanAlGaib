@@ -1,6 +1,7 @@
 {
   "name": "helios-base",
   "version-date": "2026-12-29",
+  "port-version": 1,
   "description": "HELIOS Base sample team libraries and agent binaries for RoboCup Soccer Simulation 2D",
   "homepage": "https://github.com/helios-base/helios-base",
   "license": "LGPL-3.0-or-later",

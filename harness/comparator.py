@@ -14,6 +14,7 @@ from harness.manifest import (
     load_manifest,
     manifest_sha256,
     sha256_file,
+    verify_effective_player_params,
     verify_effective_server_params,
 )
 from harness.rcg_validator import RcgValidationError, locate_offset_in_rcg, validate_ulg6_file
@@ -215,6 +216,9 @@ def validate_run(
             )
             sp_errors = verify_effective_server_params(expected_manifest, rcg_info.get("server_params", {}))
             for err in sp_errors:
+                errors.append(f"match.rcg {err}")
+            pp_errors = verify_effective_player_params(expected_manifest, rcg_info.get("player_params", {}))
+            for err in pp_errors:
                 errors.append(f"match.rcg {err}")
         except RcgValidationError as exc:
             errors.append(f"match.rcg validation failed: {exc}")
