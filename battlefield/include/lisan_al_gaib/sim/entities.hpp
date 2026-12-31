@@ -275,6 +275,7 @@ struct PlayerState : public MovableObject {
     int canonical_index = 0; // 0..21
     double version = 18.0;
     bool connected = false;
+    bool dismissed = false; // Survives player-type changes that clear visible card flags.
     bool goalie = false;
     bool substituted = false;
 
