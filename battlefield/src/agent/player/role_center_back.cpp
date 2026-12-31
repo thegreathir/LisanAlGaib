@@ -1,0 +1,109 @@
+// -*-c++-*-
+
+/*
+ *Copyright:
+
+ Copyright (C) Hidehisa AKIYAMA
+
+ This code is free software; you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation; either version 3, or (at your option)
+ any later version.
+
+ This code is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ GNU General Public License for more details.
+
+ You should have received a copy of the GNU General Public License
+ along with this code; see the file COPYING.  If not, write to
+ the Free Software Foundation, 675 Mass Ave, Cambridge, MA 02139, USA.
+
+ *EndCopyright:
+ */
+
+/////////////////////////////////////////////////////////////////////
+
+#ifdef HAVE_CONFIG_H
+#include <config.h>
+#endif
+
+#include "role_center_back.hpp"
+
+#include "bhv_basic_move.hpp"
+
+#include "planner/bhv_planned_action.hpp"
+#include "basic_actions/body_hold_ball.hpp"
+#include "basic_actions/neck_scan_field.hpp"
+
+#include "player_agent.hpp"
+#include "iso_common.hpp"
+
+#include "iso_common.hpp"
+
+#include "iso_context.hpp"
+
+namespace lisan_al_gaib::agent::iso {
+const std::string RoleCenterBack::NAME( "CenterBack" );
+
+/*-------------------------------------------------------------------*/
+/*!
+
+ */
+/*-------------------------------------------------------------------*/
+/*!
+
+ */
+bool
+RoleCenterBack::execute( PlayerAgent * agent )
+{
+    bool kickable = agent->world().self().isKickable();
+    if ( agent->world().kickableTeammate()
+         && agent->world().teammatesFromBall().front()->distFromBall()
+         < agent->world().ball().distFromSelf() )
+    {
+        kickable = false;
+    }
+
+    if ( kickable )
+    {
+        doKick( agent );
+    }
+    else
+    {
+        doMove( agent );
+    }
+
+    return true;
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+ */
+void
+RoleCenterBack::doKick( PlayerAgent * agent )
+{
+    if ( Bhv_PlannedAction().execute( agent ) )
+    {
+        dlog.addText( Logger::TEAM,
+                      __FILE__": (execute) do planned action" );
+        agent->debugClient().addMessage( "PlannedAction" );
+        return;
+    }
+
+    Body_HoldBall().execute( agent );
+    agent->setNeckAction( new Neck_ScanField() );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+ */
+void
+RoleCenterBack::doMove( PlayerAgent * agent )
+{
+    Bhv_BasicMove().execute( agent );
+}
+
+} // namespace lisan_al_gaib::agent::iso

@@ -1,0 +1,177 @@
+// -*-c++-*-
+
+/*!
+  \file shoot_generator.h
+  \brief shoot course generator class Header File
+*/
+
+/*
+ *Copyright:
+
+ Copyright (C) Hidehisa AKIYAMA
+
+ This code is free software; you can redistribute it and/or
+ modify it under the terms of the GNU Lesser General Public
+ License as published by the Free Software Foundation; either
+ version 3 of the License, or (at your option) any later version.
+
+ This library is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ Lesser General Public License for more details.
+
+ You should have received a copy of the GNU Lesser General Public
+ License along with this library; if not, write to the Free Software
+ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+
+ *EndCopyright:
+ */
+
+/////////////////////////////////////////////////////////////////////
+
+#ifndef SHOOT_GENERATOR_H
+#define SHOOT_GENERATOR_H
+
+#include <rcsc/geom/vector_2d.h>
+#include <rcsc/game_time.h>
+
+#include <vector>
+
+#include "iso_common.hpp"
+
+namespace lisan_al_gaib::agent::iso {
+
+
+class PlayerAgent;
+class PlayerObject;
+class WorldModel;
+
+
+/*!
+  \class ShootGenerator
+  \brief shoot course generator
+ */
+class ShootGenerator {
+public:
+
+    /*!
+      \struct Course
+      \brief shoot course
+     */
+    struct Course {
+        int index_;
+        Vector2D target_point_; //!< target point on the goal line
+        Vector2D first_ball_vel_; //!< first ball velocity
+        double first_ball_speed_; //!< first ball speed
+        AngleDeg ball_move_angle_; //!< shoot angle
+        double ball_move_dist_; //!< ball move distance
+        int ball_reach_step_; //!< ball reach step
+        bool goalie_never_reach_; //!< true if goalie never reach the ball
+        bool opponent_never_reach_; //!< true if goalie never reach the ball
+        int kick_step_; //!< estimated kick step
+        double score_; //!< evaluated value of this shoot
+
+        /*!
+          \brief constructor
+          \param point shoot target point on the goal line
+          \param speed first ball speed
+          \param angle shoot angle
+         */
+        Course( const int index,
+                const Vector2D & target_point,
+                const double & first_ball_speed,
+                const AngleDeg & ball_move_angle,
+                const double & ball_move_dist,
+                const int ball_reach_step )
+            : index_( index ),
+              target_point_( target_point ),
+              first_ball_vel_( Vector2D::polar2vector( first_ball_speed,
+                                                             ball_move_angle ) ),
+              first_ball_speed_( first_ball_speed ),
+              ball_move_angle_( ball_move_angle ),
+              ball_move_dist_( ball_move_dist ),
+              ball_reach_step_( ball_reach_step ),
+              goalie_never_reach_( true ),
+              opponent_never_reach_( true ),
+              kick_step_( 3 ),
+              score_( 0 )
+          { }
+    };
+
+    //! type of the Shot container
+    typedef std::vector< Course > Container;
+
+    /*!
+      \struct ScoreCmp
+      \brief function object to evaluate the shoot object
+     */
+    struct ScoreCmp {
+        /*!
+          \brief compare operator
+          \param lhs left hand side argument
+          \param rhs right hand side argument
+         */
+        bool operator()( const Course & lhs,
+                         const Course & rhs ) const
+          {
+              return lhs.score_ > rhs.score_;
+          }
+    };
+
+private:
+
+    GameTime M_update_time{ 0, 0 };
+
+    //! search count
+    int M_total_count;
+
+    //! first ball position
+    Vector2D M_first_ball_pos;
+
+    //! cached calculated shoot pathes
+    Container M_courses;
+
+    // private for singleton
+    ShootGenerator( const ShootGenerator & ) = delete;
+    ShootGenerator & operator=( const ShootGenerator & ) = delete;
+public:
+    ShootGenerator();
+    void reset() { clear(); M_update_time.assign( 0, 0 ); }
+
+    void generate( const WorldModel & wm );
+
+    /*!
+      \brief calculate the shoot and return the container
+      \param agent const pointer to the agent
+      \return const reference to the shoot container
+     */
+    const Container & courses( const WorldModel & wm )
+      {
+          generate( wm );
+          return M_courses;
+      }
+
+private:
+
+    void clear();
+
+    void createShoot( const WorldModel & wm,
+                      const Vector2D & target_point );
+
+    bool createShoot( const WorldModel & wm,
+                      const Vector2D & target_point,
+                      const double & first_ball_speed,
+                      const AngleDeg & ball_move_angle,
+                      const double & ball_move_dist );
+
+    bool maybeGoalieCatch( const PlayerObject * goalie,
+                           Course & course );
+
+    bool opponentCanReach( const PlayerObject * opponent,
+                           Course & course );
+
+    void evaluateCourses( const WorldModel & wm );
+};
+
+} // namespace lisan_al_gaib::agent::iso
+#endif

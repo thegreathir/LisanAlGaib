@@ -1,0 +1,119 @@
+// -*-c++-*-
+
+/*!
+  \file neck_default_intercept_neck.h
+  \brief default neck action to use with intercept action
+*/
+
+/*
+ *Copyright:
+
+ Copyright (C) Hiroki SHIMORA, Hidehisa AKIYAMA
+
+ This code is free software; you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation; either version 3, or (at your option)
+ any later version.
+
+ This code is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ GNU General Public License for more details.
+
+ You should have received a copy of the GNU General Public License
+ along with this code; see the file COPYING.  If not, write to
+ the Free Software Foundation, 675 Mass Ave, Cambridge, MA 02139, USA.
+
+ *EndCopyright:
+ */
+
+/////////////////////////////////////////////////////////////////////
+
+#ifndef NECK_DEFAULT_INTERCEPT_NECK_H
+#define NECK_DEFAULT_INTERCEPT_NECK_H
+
+#include "soccer_action.hpp"
+#include "action_chain_holder.hpp"
+
+#include "iso_common.hpp"
+
+namespace lisan_al_gaib::agent::iso {
+
+
+class PlayerAgent;
+class ViewAction;
+
+
+class ActionChainGraph;
+
+/*!
+  \class NeckDefaultInterceptNeck
+  \brief default neck action to use with intercept action
+*/
+class Neck_DefaultInterceptNeck
+    : public NeckAction {
+private:
+    const ActionChainGraph * M_chain_graph;
+
+    ViewAction * M_default_view_act;
+    NeckAction * M_default_neck_act;
+
+
+public:
+    /*!
+      \brief constructor
+     */
+    explicit
+    Neck_DefaultInterceptNeck( const ActionChainGraph & chain_graph,
+                               ViewAction * view = static_cast< ViewAction * >( 0 ),
+                               NeckAction * neck = static_cast< NeckAction * >( 0 ) )
+        : M_chain_graph( &chain_graph ),
+          M_default_view_act( view ),
+          M_default_neck_act( neck )
+      { }
+
+    explicit
+    Neck_DefaultInterceptNeck( ViewAction * view = static_cast< ViewAction * >( 0 ),
+                               NeckAction * neck = static_cast< NeckAction * >( 0 ) )
+        : M_chain_graph( nullptr ),
+          M_default_view_act( view ),
+          M_default_neck_act( neck )
+      { }
+
+    explicit
+    Neck_DefaultInterceptNeck( NeckAction * neck = static_cast< NeckAction * >( 0 ) )
+        : M_chain_graph( nullptr ),
+          M_default_view_act( static_cast< ViewAction * >( 0 ) ),
+          M_default_neck_act( neck )
+      { }
+
+    /*!
+      \brief destruct sub actions if exists
+     */
+    ~Neck_DefaultInterceptNeck();
+
+    /*!
+      \brief default neck action to use with intercept action
+      \param agent pointer to the agent itself
+      \return true with action, false if not performed
+     */
+    bool execute( PlayerAgent * agent );
+
+    /*!
+      \brief create copy of this object
+      \return copy of this object
+    */
+    NeckAction * clone() const;
+
+private:
+
+    /*!
+      \brief implementation of this action
+      \param agent pointer to the agent itself
+      \return true with action, false if not performed
+     */
+    bool doTurnToReceiver( PlayerAgent * agent );
+};
+
+} // namespace lisan_al_gaib::agent::iso
+#endif

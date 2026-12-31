@@ -8,19 +8,21 @@
   "configurePresets": [
     {
       "name": "default",
-      "displayName": "Linux x64 (vcpkg static)",
+      "displayName": "Linux x64 (vcpkg static, runtime library only)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build",
       "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_CXX_COMPILER_LAUNCHER": "ccache",
-        "VCPKG_TARGET_TRIPLET": "x64-linux"
+        "VCPKG_TARGET_TRIPLET": "x64-linux",
+        "BATTLEFIELD_BUILD_TESTS": "OFF",
+        "BATTLEFIELD_BUILD_LEGACY_PORT_TEST": "OFF"
       }
     },
     {
       "name": "dynamic",
-      "displayName": "Linux x64 (vcpkg dynamic)",
+      "displayName": "Linux x64 (vcpkg dynamic, runtime library only)",
       "inherits": "default",
       "binaryDir": "${sourceDir}/build-dynamic",
       "cacheVariables": {
@@ -29,7 +31,7 @@
     },
     {
       "name": "e1",
-      "displayName": "Linux x64 Profile E1 (vcpkg static, FP-pinned)",
+      "displayName": "Linux x64 Profile E1 (vcpkg static, FP-pinned, runtime library only)",
       "inherits": "default",
       "binaryDir": "${sourceDir}/build-e1",
       "cacheVariables": {
@@ -41,7 +43,7 @@
     },
     {
       "name": "e1-arm64",
-      "displayName": "Linux arm64 Profile E1 (vcpkg static, FP-pinned)",
+      "displayName": "Linux arm64 Profile E1 (vcpkg static, FP-pinned, runtime library only)",
       "inherits": "default",
       "binaryDir": "${sourceDir}/build-e1-arm64",
       "cacheVariables": {
@@ -49,6 +51,39 @@
         "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/triplets",
         "CMAKE_C_FLAGS": "-fno-fast-math -ffp-contract=off",
         "CMAKE_CXX_FLAGS": "-fno-fast-math -ffp-contract=off"
+      }
+    },
+    {
+      "name": "default-test",
+      "displayName": "Linux x64 (vcpkg static + Catch2 tests)",
+      "inherits": "default",
+      "binaryDir": "${sourceDir}/build-test",
+      "cacheVariables": {
+        "VCPKG_MANIFEST_FEATURES": "tests",
+        "BATTLEFIELD_BUILD_TESTS": "ON",
+        "BATTLEFIELD_SNAPSHOT_DIR": "${sourceDir}/../snapshots/e1-d-reference-phase1"
+      }
+    },
+    {
+      "name": "e1-test",
+      "displayName": "Linux x64 Profile E1 (vcpkg static, FP-pinned + Catch2 tests)",
+      "inherits": "e1",
+      "binaryDir": "${sourceDir}/build-e1-test",
+      "cacheVariables": {
+        "VCPKG_MANIFEST_FEATURES": "tests",
+        "BATTLEFIELD_BUILD_TESTS": "ON",
+        "BATTLEFIELD_SNAPSHOT_DIR": "${sourceDir}/../snapshots/e1-d-reference-phase1"
+      }
+    },
+    {
+      "name": "legacy-ports-check",
+      "displayName": "Linux x64 legacy upstream port link smoke test",
+      "inherits": "default",
+      "binaryDir": "${sourceDir}/build-legacy-ports",
+      "cacheVariables": {
+        "VCPKG_MANIFEST_FEATURES": "legacy-ports-check",
+        "BATTLEFIELD_BUILD_TESTS": "OFF",
+        "BATTLEFIELD_BUILD_LEGACY_PORT_TEST": "ON"
       }
     }
   ],
@@ -68,6 +103,44 @@
     {
       "name": "e1-arm64",
       "configurePreset": "e1-arm64"
+    },
+    {
+      "name": "default-test",
+      "configurePreset": "default-test"
+    },
+    {
+      "name": "e1-test",
+      "configurePreset": "e1-test"
+    },
+    {
+      "name": "legacy-ports-check",
+      "configurePreset": "legacy-ports-check"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "default-test",
+      "configurePreset": "default-test",
+      "environment": {
+        "LC_ALL": "C",
+        "LANG": "C",
+        "TZ": "UTC"
+      },
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "e1-test",
+      "configurePreset": "e1-test",
+      "environment": {
+        "LC_ALL": "C",
+        "LANG": "C",
+        "TZ": "UTC"
+      },
+      "output": {
+        "outputOnFailure": true
+      }
     }
   ]
 }
