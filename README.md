@@ -20,7 +20,8 @@ Build a frozen, deterministic distributed 11v11 (+ 2 online coaches) reference (
 - [`docker/u-baseline/`](docker/u-baseline/) & [`docker/d-reference/`](docker/d-reference/) — Clean upstream (**U**) and frozen deterministic reference (**D**) multi-stage Docker images and isolated 24-agent entrypoints.
 - [`harness/`](harness/), [`parity.py`](parity.py), [`run-u-docker`](run-u-docker), & [`run-docker`](run-docker) — Immutable manifest verifier, UDP boundary proxy, Trace v1 encoder/decoder, Protocol v18 decoder, ULG6 validator, commit-diagnostic verifier, and strict 49-artifact comparator.
 - [`scenarios/`](scenarios/) — Manifest JSON schema, pinned **U** and **D** E1 scenario manifests, and server/player/coach overlays.
-- [`scripts/`](scripts/) — Reproducibility & verification drivers (`reproduce_empty_poll.sh`, `verify_d_determinism.py`).
+- [`snapshots/`](snapshots/) — Frozen, byte-verified 10-seed Phase 1 **D** snapshots (49 mandatory artifacts + canonical `commit_diag.jsonl` per seed) used for unit-testing `battlefield` across Phases 2–5 without Docker.
+- [`scripts/`](scripts/) — Reproducibility, verification & snapshot-freezing drivers (`reproduce_empty_poll.sh`, `verify_d_determinism.py`, `freeze_snapshots.py`).
 - [`tests/harness/`](tests/harness/) — Unit and comparator tamper tests.
 - [`docs/`](docs/) — Authoritative E1 specification, Trace v1 schema, phase plans, archived verification reports, and change-tracking ledgers.
 - [`AGENTS.md`](AGENTS.md) — Engineering invariants and workflow guide for contributors and AI agents.

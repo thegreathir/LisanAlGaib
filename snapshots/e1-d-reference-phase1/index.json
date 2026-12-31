@@ -1,0 +1,354 @@
+{
+  "snapshot_schema_version": 1,
+  "profile": "E1-D-reference-phase1",
+  "scenario_id": "e1-d-reference-11v11-competition-helios-vs-helios",
+  "runtime_kind": "D",
+  "schedule_version": "e1-d-poll-isolated-v1",
+  "trace_schema_version": 1,
+  "manifest_sha256": "f10d906571d10ae403616704c0da1436ad797f90f0ce8fb7f82fc26143b2086d",
+  "build_provenance_sha256": "8e9561461bd0e5d3838a71867479c2708b67ef9653f70730410c639dde2d63e0",
+  "configs_sha256": {
+    "server_d_e1.conf": "b50a1a9bec7962e2def1b7cb62da1d3fc56f7f0b6b0df7560a4efbf3b85b869b",
+    "player_d_e1.conf": "86b5e5ce5e93476aa8ee739aff2b29f359a0f10cbbeda40f829b76b0c90bd39f",
+    "coach_d_e1.conf": "57fbcc03f5aa01beb18e576c70f257440dd42c5d1d96a46c85e1467a0d9e8405"
+  },
+  "compression": {
+    "format": "xz",
+    "preset": 6,
+    "tar_format": "ustar-deterministic"
+  },
+  "distinct_rcg_hashes": 10,
+  "total_compressed_bytes": 287017620,
+  "seeds": [
+    {
+      "seed": 0,
+      "dir": "seed_0",
+      "final_cycle": 6000,
+      "score_l": 3,
+      "score_r": 1,
+      "commit_rounds": 6849,
+      "round_datagrams": 164417,
+      "match_rcg_bytes": 22772958,
+      "match_rcg_sha256": "b6f0a6dd9a36f17bc4d4a7c1b74d6434cee055a6a8740c5d246f235828f8f81b",
+      "commit_diag_canonical_sha256": "c994d46ffd9c9510fe6283fcdb813b356e59fc46a81e71881fb0b2e153825f98",
+      "checksums_sha256": "c9c8af545cd41c2111038cb41057233b6c1f6624fffb542624112f80583b63fa",
+      "artifacts_sha256": "c802bbe6a0676ca6864c121feec0dda555da6507520b34ebcd94536b9c3500da",
+      "archives": {
+        "match.rcg.xz": {
+          "size_bytes": 3270020,
+          "sha256": "273ba08623b2cc043d818c6bc883a8ae1e5c6606bc2904996cac9a1f9294a0cc"
+        },
+        "cmd.tar.xz": {
+          "size_bytes": 2244012,
+          "sha256": "a1e30e6d9a9d1b891b1a6b065cdf1439ad892a0217d45c375b41ff11d9e2899c"
+        },
+        "obs.tar.xz": {
+          "size_bytes": 22987444,
+          "sha256": "9f2dc53fb0ce7944a9eb677276a0648537831d5391bed9b0dfdc6d2e9df23f1e"
+        },
+        "commit_diag.jsonl.xz": {
+          "size_bytes": 249780,
+          "sha256": "540d0ddcae3f10dcd25d7f35393043c4c4eb6d38ce81fb575aaa405a4e6fab12"
+        }
+      },
+      "total_compressed_bytes": 28751256
+    },
+    {
+      "seed": 1,
+      "dir": "seed_1",
+      "final_cycle": 6000,
+      "score_l": 5,
+      "score_r": 4,
+      "commit_rounds": 6919,
+      "round_datagrams": 166098,
+      "match_rcg_bytes": 22971139,
+      "match_rcg_sha256": "da59494cc32ac128650b94fe1ede627e6e0e04bdd0c6dff0af57f4aec415bbd7",
+      "commit_diag_canonical_sha256": "54e194ec73f1bed3ec7121e65e377ab1b9766568bbefa3c922e0d8c3c2a43bbd",
+      "checksums_sha256": "414e1459f86c3012c46c6c7bcd7d8f941d17ca5ddde41f5f5af71db397c2050c",
+      "artifacts_sha256": "85a552dceca8b03086853ceed67cc06e59200ecd12994fd7a568621ae0a7082b",
+      "archives": {
+        "match.rcg.xz": {
+          "size_bytes": 3211872,
+          "sha256": "4acd896637a47c35816775f7fa36c0f2428abb53270a51e03d1f8725d507a9c8"
+        },
+        "cmd.tar.xz": {
+          "size_bytes": 2260792,
+          "sha256": "29ed261532399dffc31e9438757e595ee09c9fbac865277675ca381751d2be9b"
+        },
+        "obs.tar.xz": {
+          "size_bytes": 22891080,
+          "sha256": "88fd271fabd1ccdbd725a79e65610201ad4867fcc81b4d17bf8b58eaef42e86e"
+        },
+        "commit_diag.jsonl.xz": {
+          "size_bytes": 252408,
+          "sha256": "89d16569173c72503904069e7758a43adb00a940353432abb0bab4b3cbdb3fb5"
+        }
+      },
+      "total_compressed_bytes": 28616152
+    },
+    {
+      "seed": 7,
+      "dir": "seed_7",
+      "final_cycle": 6000,
+      "score_l": 2,
+      "score_r": 5,
+      "commit_rounds": 6999,
+      "round_datagrams": 168018,
+      "match_rcg_bytes": 23201274,
+      "match_rcg_sha256": "15c794f5f77aafbd339de5fe56e236a877967f31dcc51e6832b6d6f7b8e1811d",
+      "commit_diag_canonical_sha256": "da4f9ed441e8d8f8901cfc0f0964ec098872973099e3f12cf0249f769b38285f",
+      "checksums_sha256": "ed543495873540a64454ae1d0ff173b710def9a52f5cbb7be731701d4a4cf584",
+      "artifacts_sha256": "1799b1a38b87d2d0a22b4870d439514b898c88309f2364e056e8a322fdfe75dd",
+      "archives": {
+        "match.rcg.xz": {
+          "size_bytes": 3173428,
+          "sha256": "59f8819210a1496cd54ed950c47d0435126e729c3bab0341f2dd194cb2df3bb3"
+        },
+        "cmd.tar.xz": {
+          "size_bytes": 2258960,
+          "sha256": "e3c5d8b8deb06b033972aedf1c4303bb2ecb272a7ae82c85a29306a5eecf19d1"
+        },
+        "obs.tar.xz": {
+          "size_bytes": 22678668,
+          "sha256": "599bb8b45b2d1ed84ce59555fd3eb3c946a19c0c032300af8373a607ef7b5b1c"
+        },
+        "commit_diag.jsonl.xz": {
+          "size_bytes": 255324,
+          "sha256": "79ca02043907028f2d2ff308fc24179207a5bef481ef84ed18385d856d8a7668"
+        }
+      },
+      "total_compressed_bytes": 28366380
+    },
+    {
+      "seed": 42,
+      "dir": "seed_42",
+      "final_cycle": 6000,
+      "score_l": 4,
+      "score_r": 5,
+      "commit_rounds": 7069,
+      "round_datagrams": 169697,
+      "match_rcg_bytes": 23468704,
+      "match_rcg_sha256": "c52c8d8141a21a8f5421f8415404de258730065b922f98323fcdce7073bbce00",
+      "commit_diag_canonical_sha256": "fea21431f0d744941b0522c032ce1cb7d292e5c600feed8ca5f26622e9a86839",
+      "checksums_sha256": "7457c8d5bb13c25ab6eb43c87e9cdebee59f5bdaf335763fd41ac08c222518bb",
+      "artifacts_sha256": "7be44a621e1b43ac469f98c8960a294e8be40f83b7dc813de9c186c302a040e7",
+      "archives": {
+        "match.rcg.xz": {
+          "size_bytes": 3243844,
+          "sha256": "bec06595ec4446d2f1a72f0d7ac4b458610d97d2cf71fbce98a05589d162a891"
+        },
+        "cmd.tar.xz": {
+          "size_bytes": 2271204,
+          "sha256": "896da483bb0c8ae8bdeabee8a07074154bdf5febb272c7f3618a2f8628f11544"
+        },
+        "obs.tar.xz": {
+          "size_bytes": 23301568,
+          "sha256": "849c0842f8f95da511f46ca191757c5cea04caf4319c990513c78474602d9347"
+        },
+        "commit_diag.jsonl.xz": {
+          "size_bytes": 257816,
+          "sha256": "6028c403a11e17aabaf04a10e9ce8ff4881f7e3a816b84685e25cd2a6cc5419f"
+        }
+      },
+      "total_compressed_bytes": 29074432
+    },
+    {
+      "seed": 1337,
+      "dir": "seed_1337",
+      "final_cycle": 6000,
+      "score_l": 5,
+      "score_r": 3,
+      "commit_rounds": 7078,
+      "round_datagrams": 169908,
+      "match_rcg_bytes": 23531581,
+      "match_rcg_sha256": "ba69d7e2d09f6ff62dc84d0e59e974adad6d2a7dd537d061e4d43beaa9f851b5",
+      "commit_diag_canonical_sha256": "10ecb44f39fa101d86e2bd804c1a244f41682708ef77adfb25dc33038548941b",
+      "checksums_sha256": "f16c6333a6020e3c69648e475c165e0c744bb8186ad52420fd080227e1920365",
+      "artifacts_sha256": "b7965aa55256d3aa26d20cc322e67f94d72239f75d553329236ae59d170a1486",
+      "archives": {
+        "match.rcg.xz": {
+          "size_bytes": 3215148,
+          "sha256": "ce266dead5d3dca2e9bc93ac740f9ec0931b1d10c707c7fddc84e17e4630e766"
+        },
+        "cmd.tar.xz": {
+          "size_bytes": 2293776,
+          "sha256": "c20f2bbabd5abdc01c5b87f2ae6151cbf655e05f281b018a2965394ed31345aa"
+        },
+        "obs.tar.xz": {
+          "size_bytes": 23188940,
+          "sha256": "f86605cf409312ef5280810eb06af7cd80981b562b67fc88231914d9611f3ebd"
+        },
+        "commit_diag.jsonl.xz": {
+          "size_bytes": 258292,
+          "sha256": "811c6b1d9c86cf58ee2d1d99d0ae7b83b40fa1f6c178ecf91cd5c05e487eca82"
+        }
+      },
+      "total_compressed_bytes": 28956156
+    },
+    {
+      "seed": 2026,
+      "dir": "seed_2026",
+      "final_cycle": 6000,
+      "score_l": 4,
+      "score_r": 4,
+      "commit_rounds": 6989,
+      "round_datagrams": 167769,
+      "match_rcg_bytes": 23219970,
+      "match_rcg_sha256": "c35900b6ee4c53c53141f34ad5f7b52119857779b990df2c471b76f8cd03b747",
+      "commit_diag_canonical_sha256": "eb475e12378ee0ed6459ddeda13f5e6ca7008f408aa404882b6e889f2732c2ad",
+      "checksums_sha256": "cf2948b5441f45b8b6026dae842896443fafd65039da03913d25c3c53d94a740",
+      "artifacts_sha256": "77efb81670725a654b7f4bf7ac0831bcdd7f6ab0dd84a77ef14f31ae96a598d0",
+      "archives": {
+        "match.rcg.xz": {
+          "size_bytes": 3220432,
+          "sha256": "39b9fb89852f2810e566048341c52f9b6c750337dad7fcbf287a1c66d89c9b18"
+        },
+        "cmd.tar.xz": {
+          "size_bytes": 2271316,
+          "sha256": "f7e83a146675356e0b83b16f2032d763e52d78eebfcb3d1d4963cb1537075a0d"
+        },
+        "obs.tar.xz": {
+          "size_bytes": 23153280,
+          "sha256": "b25ae350710ac49a871bf3053006e8ad46e7e222165da9920c23d8e271956d3d"
+        },
+        "commit_diag.jsonl.xz": {
+          "size_bytes": 255956,
+          "sha256": "5d159ef4a5dd1811b11db6e7ec8d84ba5c23463add251cab703f0c1bb8cd97da"
+        }
+      },
+      "total_compressed_bytes": 28900984
+    },
+    {
+      "seed": 99999,
+      "dir": "seed_99999",
+      "final_cycle": 6000,
+      "score_l": 1,
+      "score_r": 1,
+      "commit_rounds": 6869,
+      "round_datagrams": 164897,
+      "match_rcg_bytes": 22892182,
+      "match_rcg_sha256": "42cbe609826aff54c7a45ebb09eb62d819890470b711fb2bfcc4a7a8f96d7bec",
+      "commit_diag_canonical_sha256": "737d5f55694b7fd4a98aed84e014e834b859076039b0e14a05f0cfde8f8749ce",
+      "checksums_sha256": "db4a063de85a3965a5d6741665fc98c751dfb770d7a1bf48957e7bd8e2389ae8",
+      "artifacts_sha256": "d10fe1995909e9b74d85cad8fb73210b87894b863e255c0924e31b18c8ed4f8b",
+      "archives": {
+        "match.rcg.xz": {
+          "size_bytes": 3210788,
+          "sha256": "69809efeafe3ae881b16d9ce8415c4e39109111b72ebeb9048254a99df81f81a"
+        },
+        "cmd.tar.xz": {
+          "size_bytes": 2245032,
+          "sha256": "583b9b77025c8b143a8721e1981339f898b607bc8e26605244a867a185b78426"
+        },
+        "obs.tar.xz": {
+          "size_bytes": 22855440,
+          "sha256": "5a93daaaa870ae085145a90fba77cce492465f4e4c74d18aec2ff8859474ae13"
+        },
+        "commit_diag.jsonl.xz": {
+          "size_bytes": 251212,
+          "sha256": "034a9a659a3438d50ad83e34837cd6c546ed846b118df3aeb6141bfb18d72ae8"
+        }
+      },
+      "total_compressed_bytes": 28562472
+    },
+    {
+      "seed": 1234567,
+      "dir": "seed_1234567",
+      "final_cycle": 6000,
+      "score_l": 2,
+      "score_r": 1,
+      "commit_rounds": 6769,
+      "round_datagrams": 162496,
+      "match_rcg_bytes": 22438239,
+      "match_rcg_sha256": "ba4a5826698bace096cb77c195a71a79e94626fb4ad9a576a931ce366a9cbcfd",
+      "commit_diag_canonical_sha256": "321848a4f71b516c48456096bc25d366c09513e55e20c8dff27bd21718a054a9",
+      "checksums_sha256": "747cf1d74f50ddc322f62442a1f2a43590f2d3d7a82a5babece4dbc601fcbb66",
+      "artifacts_sha256": "fcfb406cef14bad69d8a047df3b335034104795f4232cb658cc5d2419cdfa650",
+      "archives": {
+        "match.rcg.xz": {
+          "size_bytes": 3186088,
+          "sha256": "afd692e4804e1f53e19ac45be1936d2d7769e088106de073f7832e424a2e4b00"
+        },
+        "cmd.tar.xz": {
+          "size_bytes": 2224332,
+          "sha256": "5762c7194b80e0fed0d15218fc62e75460ef68a8c542d7a7df558d78ed426b0e"
+        },
+        "obs.tar.xz": {
+          "size_bytes": 22657768,
+          "sha256": "dd541636b62aa649f327228991b78b4a50dd89be087bc97bcb41950bfc00e169"
+        },
+        "commit_diag.jsonl.xz": {
+          "size_bytes": 248520,
+          "sha256": "3edb420a14807cebd556b348301cdc9204bf63b3baeb435d9d1cb8373711aaf0"
+        }
+      },
+      "total_compressed_bytes": 28316708
+    },
+    {
+      "seed": 1000000007,
+      "dir": "seed_1000000007",
+      "final_cycle": 6000,
+      "score_l": 4,
+      "score_r": 5,
+      "commit_rounds": 7039,
+      "round_datagrams": 168978,
+      "match_rcg_bytes": 23406579,
+      "match_rcg_sha256": "a9b5f9dfa1d700002b57069ee3e1ac25659e811910ce15ab83585982f9bd9362",
+      "commit_diag_canonical_sha256": "489f832346b952c378c5e21ce08be3b2237acfe8d337fc6d086c6dedc37ac32d",
+      "checksums_sha256": "1043a4256a650bf8b2725ef782067319b371f99c5b2b676f5fe2e2e922e23666",
+      "artifacts_sha256": "bc10a58aed20f45c77dc4b625a03f128a1e0a0e4cbaf0d7b87691573b1d4b41c",
+      "archives": {
+        "match.rcg.xz": {
+          "size_bytes": 3212344,
+          "sha256": "3e6c384226c8eb2149b31ea42bba1fecc135ffff22b362c81f3fab9134da4214"
+        },
+        "cmd.tar.xz": {
+          "size_bytes": 2279708,
+          "sha256": "ad45d9df39f74ef3a164724dc26dfcbc96f87c94ab672bce3e9e058662740bcd"
+        },
+        "obs.tar.xz": {
+          "size_bytes": 23039800,
+          "sha256": "53b91538dfa97225257937e51af73b6e0233d5bb798a9bdf264a44250e68174f"
+        },
+        "commit_diag.jsonl.xz": {
+          "size_bytes": 257180,
+          "sha256": "9b190635be758a9a65160e4c21164be34dea34954f6ea5d692e0e38a4b4bf3e8"
+        }
+      },
+      "total_compressed_bytes": 28789032
+    },
+    {
+      "seed": 2147483647,
+      "dir": "seed_2147483647",
+      "final_cycle": 6000,
+      "score_l": 1,
+      "score_r": 3,
+      "commit_rounds": 6939,
+      "round_datagrams": 166582,
+      "match_rcg_bytes": 23050372,
+      "match_rcg_sha256": "d2f8676099acccad7effa2eae43c05d1071693111b6f0461058461faeeaa57a0",
+      "commit_diag_canonical_sha256": "1ab303363eaac9236febcbd01153a225c94c4ecea4ca92dea77ebbe96fd8e329",
+      "checksums_sha256": "c0ef30e91e4171069348685fb65b04cfa6dac20e1c62c807c9f0c8232ecfd8a5",
+      "artifacts_sha256": "f990766d041b8bdf500eb8d8f554ac751c50f7bef5dcf0cc78d39f4bde1672f0",
+      "archives": {
+        "match.rcg.xz": {
+          "size_bytes": 3229100,
+          "sha256": "ec5deba6d03f3520b64de5fc81674872d59e61b8a427e38874d4755123811ca6"
+        },
+        "cmd.tar.xz": {
+          "size_bytes": 2258220,
+          "sha256": "c7c0325d6c9ec1d92e18c7575a00fe59de9d7c9ba41854eee35faffd8213addc"
+        },
+        "obs.tar.xz": {
+          "size_bytes": 22942516,
+          "sha256": "136721f86d4bc1e95731895ca11a3093c4f1202a5c8ca824d93f7d56adf8f9e6"
+        },
+        "commit_diag.jsonl.xz": {
+          "size_bytes": 254212,
+          "sha256": "0221316c16008bc260a54f28a1f53ce894500d387cad3ad2545d2d2301a7ef41"
+        }
+      },
+      "total_compressed_bytes": 28684048
+    }
+  ]
+}

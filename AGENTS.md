@@ -35,7 +35,8 @@ LisanAlGaib/
 │   └── d-reference/                 # Frozen deterministic (D) Docker image & isolated entrypoint
 ├── harness/                         # Manifest loader, UDP boundary proxy, Trace v1, Protocol v18 decoder, comparator
 ├── scenarios/                       # Manifest JSON schema, pinned U/D E1 manifests, server/player/coach overlays
-├── scripts/                         # Reproducibility & verification scripts (empty-poll, multi-seed D matrix)
+├── snapshots/                       # Frozen 10-seed Phase 1 D snapshots (49 artifacts + commit_diag per seed) for unit tests
+├── scripts/                         # Reproducibility, verification & snapshot-freezing scripts (empty-poll, D matrix, freeze)
 ├── tests/harness/                   # Trace v1, Protocol v18 decoder & comparator tamper unit tests
 └── docs/
     ├── SPEC.md                      # Complete E1 Decision Record & Specification

@@ -1,0 +1,238 @@
+{
+  "arch": "x86_64",
+  "binaries": {
+    "rcgvalidator": {
+      "path": "/opt/lisan/d/librcsc/rcgvalidator",
+      "sha256": "cab05b488e9da837b433290e7a6ae84f477d0832a5dca178995061598e4802b6",
+      "size_bytes": 1281729
+    },
+    "rcssserver": {
+      "path": "/opt/lisan/d/rcssserver/rcssserver",
+      "sha256": "d54125bf7c474f19508c27907c91e470b0162e19ab614f8c3a2859cc88a331d4",
+      "size_bytes": 2998161
+    },
+    "sample_coach": {
+      "path": "/opt/lisan/d/helios-base/sample_coach",
+      "sha256": "c99c4eb90b2db4b8d116c7594824e354737668e13cf72fc1ffcc40a83a3fac46",
+      "size_bytes": 1060337
+    },
+    "sample_player": {
+      "path": "/opt/lisan/d/helios-base/sample_player",
+      "sha256": "c0bbf8e7febd427e6881881029023d710432ff6ab80f7870792fddc2323040a8",
+      "size_bytes": 3179153
+    }
+  },
+  "formations": {
+    "before-kick-off.conf": "674627320e0bc2840c167dbfc45fd142ed870251758fc8b993d0bce5d3d3bd0d",
+    "defense-formation.conf": "f94b49aca6d9f3dabbd01aeb276b4aca6824643337471a3626e2a0d4b8cbea89",
+    "goal-kick-opp.conf": "548f1e924bef964bb5a22abfcd9e87c5a9cd1d32f1e104700ab4382451455f17",
+    "goal-kick-our.conf": "cdbda1899d5dc4381968ee1dc9d7d7435f37213c61b36fb5b22766c9ff8c329a",
+    "goalie-catch-opp.conf": "ba3f7f3d0e8247d35784f0506f1e59d68c806b0e3bb3f1479a79965bc45f15a2",
+    "goalie-catch-our.conf": "5ec5f64ee83eda7652554461cd3d02395f9150ded1bd454835b2c5883b1fffe6",
+    "indirect-freekick-opp-formation.conf": "895cb628966901a5f68a2dc26b5833e768d2be1fa090bc9b63ca03d6fdbc7e48",
+    "indirect-freekick-our-formation.conf": "60d508d83b904867f4314b90cd3b1bac85d424ec9fe65c11a0334258459a39fa",
+    "kickin-our-formation.conf": "71ee2beee171894fec95be09023bc18df1805aa9b5728f62ab55ae216c3d5272",
+    "normal-formation.conf": "f94b49aca6d9f3dabbd01aeb276b4aca6824643337471a3626e2a0d4b8cbea89",
+    "offense-formation.conf": "f94b49aca6d9f3dabbd01aeb276b4aca6824643337471a3626e2a0d4b8cbea89",
+    "setplay-opp-formation.conf": "4e9344d0f7398f79afbb84e5c1a7b94ab398ac8c271548c5653502c85555034f",
+    "setplay-our-formation.conf": "45a6146a254526cdad9d98a16036d85e2b0d02881dd4f12ae4d0bf67c85d23c8"
+  },
+  "fp_flags": [
+    "-fno-fast-math",
+    "-ffp-contract=off"
+  ],
+  "gxx_version": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "ldd": {
+    "rcgvalidator": [
+      "linux-vdso.so.1",
+      "\tlibstdc++.so.6 => /lib/x86_64-linux-gnu/libstdc++.so.6",
+      "\tlibgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1",
+      "\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6",
+      "\tlibm.so.6 => /lib/x86_64-linux-gnu/libm.so.6",
+      "\t/lib64/ld-linux-x86-64.so.2"
+    ],
+    "rcssserver": [
+      "linux-vdso.so.1",
+      "\tlibstdc++.so.6 => /lib/x86_64-linux-gnu/libstdc++.so.6",
+      "\tlibm.so.6 => /lib/x86_64-linux-gnu/libm.so.6",
+      "\tlibgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1",
+      "\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6",
+      "\t/lib64/ld-linux-x86-64.so.2"
+    ],
+    "sample_coach": [
+      "linux-vdso.so.1",
+      "\tlibstdc++.so.6 => /lib/x86_64-linux-gnu/libstdc++.so.6",
+      "\tlibm.so.6 => /lib/x86_64-linux-gnu/libm.so.6",
+      "\tlibgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1",
+      "\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6",
+      "\t/lib64/ld-linux-x86-64.so.2"
+    ],
+    "sample_player": [
+      "linux-vdso.so.1",
+      "\tlibstdc++.so.6 => /lib/x86_64-linux-gnu/libstdc++.so.6",
+      "\tlibm.so.6 => /lib/x86_64-linux-gnu/libm.so.6",
+      "\tlibgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1",
+      "\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6",
+      "\t/lib64/ld-linux-x86-64.so.2"
+    ]
+  },
+  "libstdcxx_pkg": "libstdc++6 14.2.0-4ubuntu2~24.04.2",
+  "os_release": [
+    "PRETTY_NAME=\"Ubuntu 24.04.5 LTS\"",
+    "NAME=\"Ubuntu\"",
+    "VERSION_ID=\"24.04\"",
+    "VERSION=\"24.04.5 LTS (Noble Numbat)\"",
+    "VERSION_CODENAME=noble",
+    "ID=ubuntu",
+    "ID_LIKE=debian",
+    "HOME_URL=\"https://www.ubuntu.com/\"",
+    "SUPPORT_URL=\"https://help.ubuntu.com/\"",
+    "BUG_REPORT_URL=\"https://bugs.launchpad.net/ubuntu/\"",
+    "PRIVACY_POLICY_URL=\"https://www.ubuntu.com/legal/terms-and-policies/privacy-policy\"",
+    "UBUNTU_CODENAME=noble",
+    "LOGO=ubuntu-logo"
+  ],
+  "patches": [
+    {
+      "category": "build-only",
+      "path": "battlefield/ports/helios-base/patches/0001-expose-libraries-and-install.patch",
+      "port": "helios-base",
+      "sha256": "2e16d32c2ed094f13219c7e4413347b3d0436c9bec538626c1227aa88d64cf39"
+    },
+    {
+      "category": "build-only",
+      "path": "battlefield/ports/librcsc/patches/0001-vcpkg-cmake-support.patch",
+      "port": "librcsc",
+      "sha256": "5b29ac2fe9a1683517b78837256b67e1bc9ba6143dadf351c9b926dcda2b48e9"
+    },
+    {
+      "category": "build-only",
+      "path": "battlefield/ports/rcssserver/patches/0001-vcpkg-cmake-support.patch",
+      "port": "rcssserver",
+      "sha256": "1cd762373146e53b032dcce371383df90b9a46e1d58fb4cfbd1d7471920a28ee"
+    },
+    {
+      "category": "D-reference",
+      "path": "battlefield/ports/rcssserver/patches/0002-deterministic-seed-contract.patch",
+      "port": "rcssserver",
+      "sha256": "b983cd473365d6c6c36bed57072726c64f6e940bc66b2a401bd3ce1e2c3779c6"
+    },
+    {
+      "category": "D-reference",
+      "path": "battlefield/ports/rcssserver/patches/0003-deterministic-pointer-order.patch",
+      "port": "rcssserver",
+      "sha256": "06be46bff462eae8b6f90af203ac591972be9d3772e3c222b40f3acd6ed64c3d"
+    },
+    {
+      "category": "D-reference",
+      "path": "battlefield/ports/rcssserver/patches/0004-deterministic-startup-and-sync-round.patch",
+      "port": "rcssserver",
+      "sha256": "4158faf02b875a9edf0ddfbbbf96683eea70a17d310f1e6f41ece110b9138615"
+    }
+  ],
+  "profile": "E1-D-reference-phase1",
+  "runtime_kind": "D",
+  "sample_coach_banner": [
+    "******************************************************************",
+    " librcsc 20261229.01",
+    " Copyright 2000 - 2007. Hidehisa Akiyama.",
+    " Copyright 2007 - 2011. Hidehisa Akiyama and Hiroki Shimora",
+    " Copyright 2011 -  Hidehisa Akiyama, Hiroki Shimora",
+    "   Takuya Fukushima (2019-)",
+    " All rights reserved.",
+    "******************************************************************",
+    "******************************************************************",
+    " librcsc 20261229.01"
+  ],
+  "sample_player_banner": [
+    "******************************************************************",
+    " librcsc 20261229.01",
+    " Copyright 2000 - 2007. Hidehisa Akiyama.",
+    " Copyright 2007 - 2011. Hidehisa Akiyama and Hiroki Shimora",
+    " Copyright 2011 -  Hidehisa Akiyama, Hiroki Shimora",
+    "   Takuya Fukushima (2019-)",
+    " All rights reserved.",
+    "******************************************************************",
+    "******************************************************************",
+    " librcsc 20261229.01"
+  ],
+  "vcpkg_packages": [
+    "boost-algorithm:x64-linux-e1                      1.92.0              Boost algorithm module",
+    "boost-align:x64-linux-e1                          1.92.0              Boost align module",
+    "boost-any:x64-linux-e1                            1.92.0              Boost any module",
+    "boost-array:x64-linux-e1                          1.92.0              Boost array module",
+    "boost-assert:x64-linux-e1                         1.92.0              Boost assert module",
+    "boost-atomic:x64-linux-e1                         1.92.0              Boost atomic module",
+    "boost-bind:x64-linux-e1                           1.92.0              Boost bind module",
+    "boost-chrono:x64-linux-e1                         1.92.0              Boost chrono module",
+    "boost-cmake:x64-linux-e1                          1.92.0              Boost cmake module",
+    "boost-compat:x64-linux-e1                         1.92.0              Boost compat module",
+    "boost-concept-check:x64-linux-e1                  1.92.0              Boost concept_check module",
+    "boost-config:x64-linux-e1                         1.92.0              Boost config module",
+    "boost-container-hash:x64-linux-e1                 1.92.0              Boost container_hash module",
+    "boost-container:x64-linux-e1                      1.92.0              Boost container module",
+    "boost-conversion:x64-linux-e1                     1.92.0              Boost conversion module",
+    "boost-core:x64-linux-e1                           1.92.0              Boost core module",
+    "boost-date-time:x64-linux-e1                      1.92.0              Boost date_time module",
+    "boost-describe:x64-linux-e1                       1.92.0              Boost describe module",
+    "boost-detail:x64-linux-e1                         1.92.0              Boost detail module",
+    "boost-endian:x64-linux-e1                         1.92.0              Boost endian module",
+    "boost-exception:x64-linux-e1                      1.92.0              Boost exception module",
+    "boost-function-types:x64-linux-e1                 1.92.0              Boost function_types module",
+    "boost-function:x64-linux-e1                       1.92.0              Boost function module",
+    "boost-fusion:x64-linux-e1                         1.92.0              Boost fusion module",
+    "boost-headers:x64-linux-e1                        1.92.0              Boost headers module",
+    "boost-integer:x64-linux-e1                        1.92.0              Boost integer module",
+    "boost-intrusive:x64-linux-e1                      1.92.0              Boost intrusive module",
+    "boost-io:x64-linux-e1                             1.92.0              Boost io module",
+    "boost-iterator:x64-linux-e1                       1.92.0              Boost iterator module",
+    "boost-lexical-cast:x64-linux-e1                   1.92.0              Boost lexical_cast module",
+    "boost-move:x64-linux-e1                           1.92.0              Boost move module",
+    "boost-mp11:x64-linux-e1                           1.92.0              Boost mp11 module",
+    "boost-mpl:x64-linux-e1                            1.92.0              Boost mpl module",
+    "boost-multi-index:x64-linux-e1                    1.92.0              Boost multi_index module",
+    "boost-numeric-conversion:x64-linux-e1             1.92.0              Boost numeric_conversion module",
+    "boost-optional:x64-linux-e1                       1.92.0              Boost optional module",
+    "boost-phoenix:x64-linux-e1                        1.92.0              Boost phoenix module",
+    "boost-pool:x64-linux-e1                           1.92.0              Boost pool module",
+    "boost-predef:x64-linux-e1                         1.92.0              Boost predef module",
+    "boost-preprocessor:x64-linux-e1                   1.92.0              Boost preprocessor module",
+    "boost-property-tree:x64-linux-e1                  1.92.0              Boost property_tree module",
+    "boost-proto:x64-linux-e1                          1.92.0              Boost proto module",
+    "boost-range:x64-linux-e1                          1.92.0              Boost range module",
+    "boost-ratio:x64-linux-e1                          1.92.0              Boost ratio module",
+    "boost-regex:x64-linux-e1                          1.92.0              Boost regex module",
+    "boost-serialization:x64-linux-e1                  1.92.0              Boost serialization module",
+    "boost-smart-ptr:x64-linux-e1                      1.92.0              Boost smart_ptr module",
+    "boost-spirit:x64-linux-e1                         1.92.0              Boost spirit module",
+    "boost-static-assert:x64-linux-e1                  1.92.0              Boost static_assert module",
+    "boost-system:x64-linux-e1                         1.92.0              Boost system module",
+    "boost-thread:x64-linux-e1                         1.92.0              Boost thread module",
+    "boost-throw-exception:x64-linux-e1                1.92.0              Boost throw_exception module",
+    "boost-tokenizer:x64-linux-e1                      1.92.0              Boost tokenizer module",
+    "boost-tuple:x64-linux-e1                          1.92.0              Boost tuple module",
+    "boost-type-index:x64-linux-e1                     1.92.0              Boost type_index module",
+    "boost-type-traits:x64-linux-e1                    1.92.0              Boost type_traits module",
+    "boost-typeof:x64-linux-e1                         1.92.0              Boost typeof module",
+    "boost-uninstall:x64-linux-e1                      1.92.0              Internal vcpkg port used to uninstall Boost",
+    "boost-unordered:x64-linux-e1                      1.92.0              Boost unordered module",
+    "boost-utility:x64-linux-e1                        1.92.0              Boost utility module",
+    "boost-variant2:x64-linux-e1                       1.92.0              Boost variant2 module",
+    "boost-variant:x64-linux-e1                        1.92.0              Boost variant module",
+    "boost-winapi:x64-linux-e1                         1.92.0              Boost winapi module",
+    "helios-base:x64-linux-e1                          2026-12-29#1        HELIOS Base sample team libraries and agent bina...",
+    "libdeflate:x64-linux-e1                           1.26                libdeflate is a library for fast, whole-buffer D...",
+    "libdeflate[compression]:x64-linux-e1                                  Support compression",
+    "libdeflate[decompression]:x64-linux-e1                                Support decompression",
+    "libdeflate[gzip]:x64-linux-e1                                         Support the gzip format",
+    "libdeflate[zlib]:x64-linux-e1                                         Support the zlib format",
+    "librcsc:x64-linux-e1                              2026-12-29          RoboCup Soccer Simulator Client Library (HELIOS ...",
+    "rcssserver:x64-linux-e1                           19.0.0#1            RoboCup Soccer Simulator Server (2D Soccer Simul...",
+    "vcpkg-boost:x64-linux                             2026-08-21          ",
+    "vcpkg-cmake-config:x64-linux                      2026-07-21          ",
+    "vcpkg-cmake:x64-linux                             2025-08-07          ",
+    "zlib:x64-linux-e1                                 1.3.2#2             A compression library"
+  ],
+  "vcpkg_triplet": "x64-linux-e1",
+  "vcpkg_version": "2026.10.16"
+}
