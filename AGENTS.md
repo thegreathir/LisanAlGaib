@@ -6,7 +6,7 @@ Instructions and engineering invariants for AI agents and contributors working i
 
 **LisanAlGaib** builds a deterministic, high-throughput, embedded RoboCup 2D Soccer Simulation engine in C++ (`battlefield/`, C++ namespace `lisan_al_gaib`) proven byte-for-byte equivalent to a frozen distributed 11v11 reference (**Profile E1**), and exposes it to a Python reinforcement learning (RL) training project.
 
-- **Current status:** **Phase 0 & Phase 1 complete** — clean **U** Docker baseline, immutable manifests, 24-agent UDP capture harness, Trace v1 schema, 49-artifact `parity.py` comparator & tamper tests, empty-poll repro, live **U** diagnostics, **and frozen deterministic distributed reference (D)** (`rcssserver` `D-reference` patches `0002`–`0004`, unmodified HELIOS Base clients, `./run-docker`, `scenarios/e1_d_reference.json`, `10/10` seeds + `8/8` stress + `6/6` negative tests passing; see [`docs/reports/phase1-d-determinism.md`](docs/reports/phase1-d-determinism.md)). **State isolation, embedded engine (**Q**/**T**), and Python bindings are not yet implemented (Phases 2–5).**
+- **Current status:** **Phase 0 & Phase 1 complete** — clean **U** Docker baseline, immutable manifests, 24-agent UDP capture harness, Trace v1 schema, 49-artifact `parity.py` comparator & tamper tests, empty-poll repro, live **U** diagnostics, **and frozen deterministic distributed reference (D)** (`rcssserver` `D-reference` patches `0002`–`0004`, unmodified HELIOS Base clients, `./run-docker`, `scenarios/e1_d_reference.json`, `10/10` seeds + `8/8` stress + `6/6` negative tests passing; see [`docs/reports/phase1-d-determinism.md`](docs/reports/phase1-d-determinism.md)). **Branch `feat/battlefield-cpp-engine` adds an embedded single-threaded C++20 engine (`battlefield/src/{protocol,sim,ulg6,runner,agent}`, state-isolated vendored HELIOS/librcsc fork, ledgers `V-01`/`V-02`) verified byte-for-byte against the 10 frozen D snapshots by `battlefield/tests` (Catch2, 23 tests); it goes directly D → T and skips Q. Python bindings (Phase 5) are not yet implemented.**
 - **Existing code:** Pinned vcpkg overlay ports (`rcssserver` `19.0.0#1` with `D-reference` patches `0002`–`0004`, `librcsc`, `helios-base`), link smoke test [`battlefield/tests/verify_ports_link.cpp`](battlefield/tests/verify_ports_link.cpp), Docker **U** and **D** images (`docker/u-baseline/`, `docker/d-reference/`), immutable scenario manifests (`scenarios/`), capture/Trace v1/parity harness (`harness/`, `parity.py`, `run-u-docker`, `run-docker`, `scripts/verify_d_determinism.py`), and harness unit tests (`tests/harness/`).
 - **Authoritative specification:** Read [`docs/SPEC.md`](docs/SPEC.md) before designing or changing any runtime, protocol, or test behaviour.
 
@@ -29,7 +29,8 @@ LisanAlGaib/
 │   ├── vcpkg.json                   # Dependencies: rcssserver, librcsc, helios-base
 │   ├── vcpkg-configuration.json     # Overlay port registry pointing to ./ports
 │   ├── ports/                       # Pinned upstream overlay ports & numbered patches
-│   └── tests/                       # C++ tests (currently verify_ports_link.cpp)
+│   ├── include/ & src/              # Embedded engine: protocol, sim, ulg6, runner, agent (vendored isolated HELIOS/librcsc fork)
+│   └── tests/                       # Catch2 snapshot suite (layers 0–4) + legacy verify_ports_link.cpp
 ├── docker/
 │   ├── u-baseline/                  # Clean upstream (U) multi-stage Docker image & isolated entrypoint
 │   └── d-reference/                 # Frozen deterministic (D) Docker image & isolated entrypoint
@@ -48,7 +49,7 @@ LisanAlGaib/
     └── phases/                      # Actionable phase specs (Phase 0 through Phase 5)
 ```
 
-*(Future embedded C++ core (**Q**/**T**) and Python training package will be introduced in Phases 2–5; do not scaffold unrequested implementation code ahead of its phase.)*
+*(The Python training package will be introduced in Phase 5; do not scaffold unrequested implementation code ahead of its phase. See `docs/BATTLEFIELD_CPP_DESIGN.md` for the embedded C++ engine.)*
 
 ---
 

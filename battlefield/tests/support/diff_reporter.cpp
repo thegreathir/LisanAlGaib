@@ -292,7 +292,7 @@ std::optional<std::string> diff_commit_diag(
         const auto& a = actual[i];
         if (e.round != a.round || e.cycle != a.cycle || e.stopped != a.stopped ||
             e.playmode != a.playmode || e.rng_before != a.rng_before ||
-            e.rng_after != a.rng_after || e.perm != a.perm) {
+            e.rng_after != a.rng_after || e.perm != a.perm || e.dgrams != a.dgrams) {
             std::ostringstream oss;
             oss << "commit_diag first mismatch at round index " << i << ":\n"
                 << "  expected: " << protocol::format_commit_diag_line(e) << "\n"

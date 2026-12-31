@@ -142,6 +142,11 @@ void verify_open_loop_seed(
         const auto diag_diff = diff_commit_diag(snap.commit_diag, actual_diag);
         INFO(seed_label << ": " << diag_diff.value_or("OK"));
         REQUIRE_FALSE(diag_diff.has_value());
+        std::string jsonl;
+        for (const auto& r : actual_diag) { jsonl += format_commit_diag_line(r); jsonl += '\n'; }
+        const auto raw_diff = diff_text_lines(seed_label + "/commit_diag.jsonl", snap.commit_diag_raw, jsonl);
+        INFO(raw_diff.value_or("OK"));
+        REQUIRE_FALSE(raw_diff.has_value());
     }
     {
         const auto rcg_diff = diff_text_lines(seed_label + "/match.rcg", snap.match_rcg, ulg6.str());
