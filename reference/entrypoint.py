@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""In-container Deterministic Distributed Reference (D) runner (Profile E1 Phase 1).
+"""In-container Deterministic Distributed Reference (D) runner (Profile E1).
 
 Executes one deterministic 11v11 + 2 online coaches competition match using
 D-reference patched rcssserver + unmodified HELIOS Base sample_player / sample_coach:
@@ -273,7 +273,7 @@ def main() -> int:
 
     manifest = load_manifest(manifest_path)
     build_meta = json.loads(BUILD_META_PATH.read_text(encoding="utf-8"))
-    env_check = verify_runtime_environment(manifest, build_metadata=build_meta, repo_root=APP_ROOT)
+    env_check = verify_runtime_environment(manifest, build_metadata=build_meta, overlay_root=APP_ROOT)
     formations_dir = verify_formations_dir(manifest, FORMATIONS_ROOT)
 
     server_overlay = APP_ROOT / manifest["match"]["server_overlay"]["path"]
@@ -349,7 +349,7 @@ def main() -> int:
             stderr=srv_err,
         )
 
-        # Wait for server banner, verified seeds, and deterministic Phase 0 readiness line
+        # Wait for server banner, verified seeds, and deterministic startup readiness line
         wait_deadline = time.monotonic() + 15.0
         server_ready = False
         while time.monotonic() < wait_deadline:

@@ -1,38 +1,27 @@
-# Overlay Ports (`rcssserver`, `librcsc`, `helios-base`)
+# Pinned upstream dependencies
 
-These vcpkg overlay ports pin the RoboCup 2027 Soccer Simulation 2D software stack and track all local modifications as patch files under `battlefield/ports/<port>/patches/`.
+The [vcpkg configuration](../vcpkg-configuration.json) selects the ports in this directory for the embedded build and the [Docker reference](../../reference/Dockerfile). The [reference manifest](../../reference/scenarios/e1_d_reference.json) records resolved commits and patch hashes.
 
-All patches must also be recorded in [`docs/PATCH_LEDGER.md`](../../docs/PATCH_LEDGER.md) with their category (`build-only`, `D-reference`, or `isolation`) and stock-label impact.
+| Port | Source pin | Usage |
+| --- | --- | --- |
+| [rcssserver](rcssserver/portfile.cmake) | [rcssserver-19.0.0](https://github.com/rcsoccersim/rcssserver/tree/ce870013f2c6b31b9e93774abb2822c2f346c287) | Standalone reference server and optional library link test |
+| [librcsc](librcsc/portfile.cmake) | [a29e97a4](https://github.com/helios-base/librcsc/tree/a29e97a4c6cc18f231deed0d3465eab9421113e8) | Client library, geometry, formations and `rcgvalidator` |
+| [helios-base](helios-base/portfile.cmake) | [6fcfbf5b](https://github.com/helios-base/helios-base/tree/6fcfbf5b296d3af8bec2b5bcfe1b8d72f484cf37) | Reference player and coach executables and the shared formation files |
 
-## Pinned Upstream Versions
+## Change a port
 
-| Port | Upstream Repo | Ref / Commit | Version |
-| :--- | :--- | :--- | :--- |
-| `rcssserver` | `rcsoccersim/rcssserver` | `rcssserver-19.0.0` (`ce870013f2`) | `19.0.0#1` (`D-reference` patches `0002`–`0004`) |
-| `librcsc` | `helios-base/librcsc` | `a29e97a4c6cc18f231deed0d3465eab9421113e8` | `20261229.01` |
-| `helios-base` | `helios-base/helios-base` | `6fcfbf5b296d3af8bec2b5bcfe1b8d72f484cf37` | `2026-12-29` |
+1. Check out the pinned source in a disposable working tree. For an upgrade, select the new revision, record the resolved commit and verify the release archive. Update the package version, `REF` and archive `SHA512` as applicable. The server tag is derived from its version.
+2. Apply the existing patches in `portfile.cmake` order with `git apply`. Check that each change still makes sense against the selected source. Commit this patched state locally as a baseline.
+3. Make the intended upstream edits. Include new files with `git add -N` and export `git diff --binary` to the next unused numbered file under `<port>/patches/`. Preserve the patches used by frozen profiles.
+4. Register the patch in `PATCHES` and bump `port-version` in the port’s `vcpkg.json` for a change to the same upstream version. Update the [patch ledger](../../docs/PATCH_LEDGER.md) with the source revision, behavior impact and review status. Check that the Docker metadata classifies the patch correctly.
+5. Build the affected targets and run the [engine tests](../README.md#testing). Use the [reference update procedure](../../reference/README.md#update-upstream-versions) to record changed inputs and verify a new profile.
 
-## Maintaining Changes as Port Patches
+To check the standalone upstream libraries from `battlefield/`, run the optional link test.
 
-1. Check out or extract the pinned upstream source in a temporary directory and initialize a Git repo:
-   ```bash
-   git init && git add -A && git commit -m "upstream"
-   ```
-2. Apply existing patches in order:
-   ```bash
-   for p in /workspaces/LisanAlGaib/battlefield/ports/<port>/patches/*.patch; do
-     git apply "$p"
-   done
-   git add -A && git commit -m "existing patches"
-   ```
-3. Make your changes and export them as a new numbered patch:
-   ```bash
-   git add -N <any-new-files>
-   git diff > /workspaces/LisanAlGaib/battlefield/ports/<port>/patches/0002-describe-change.patch
-   ```
-4. Add the patch to the `PATCHES` list in `battlefield/ports/<port>/portfile.cmake`, bump `"port-version"` in `battlefield/ports/<port>/vcpkg.json` so vcpkg invalidates its binary cache and rebuilds the port, and add an entry to `docs/PATCH_LEDGER.md`.
-5. Re-configure and rebuild from `battlefield/`:
-   ```bash
-   cd /workspaces/LisanAlGaib/battlefield
-   cmake --preset default && cmake --build --preset default
-   ```
+```sh
+cmake --preset legacy-ports-check
+cmake --build --preset legacy-ports-check --target verify_ports_link
+./build-legacy-ports/verify_ports_link
+```
+
+The embedded copies in [src/agent/](../src/agent/) have a separate history. Updating a port leaves those copies unchanged. Review upstream differences against their existing isolation and typed protocol adaptations.

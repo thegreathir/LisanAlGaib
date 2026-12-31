@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1.7
-# Clean Upstream Runtime (U) — Profile E1 Phase 0 Baseline (x86_64 & arm64)
-# Zero behavioural patches: only build-only CMake/vcpkg patches logged in docs/PATCH_LEDGER.md.
+# Deterministic Distributed Reference (D) — Profile E1
+# Applies reviewed D-reference patches on rcssserver (0002..0004) logged in docs/PATCH_LEDGER.md.
+# Keeps HELIOS Base sample_player, sample_coach, and librcsc binaries unmodified (build-only patches only).
 
 ARG BASE_IMAGE=ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 ARG VCPKG_VERSION=2026.10.16
@@ -67,18 +68,19 @@ RUN --mount=type=cache,target=/usr/local/vcpkg/downloads \
     echo "${TRIPLET}" > /tmp/vcpkg_triplet; \
     /usr/local/vcpkg/vcpkg install \
         --triplet="${TRIPLET}" \
+        --x-feature=legacy-ports-check \
         --overlay-triplets=./triplets \
-        --x-install-root=/opt/u-baseline
+        --x-install-root=/opt/d-reference
 
 # Stage lean runtime binaries + exact 13 active formation files (single copy from share/helios-base/)
 RUN set -eux; \
     TRIPLET="$(cat /tmp/vcpkg_triplet)"; \
-    mkdir -p /opt/lisan/u/rcssserver /opt/lisan/u/helios-base/formations-dt /opt/lisan/u/librcsc; \
-    cp -a "/opt/u-baseline/${TRIPLET}/tools/rcssserver/rcssserver" /opt/lisan/u/rcssserver/; \
-    cp -a "/opt/u-baseline/${TRIPLET}/tools/helios-base/sample_player" /opt/lisan/u/helios-base/; \
-    cp -a "/opt/u-baseline/${TRIPLET}/tools/helios-base/sample_coach" /opt/lisan/u/helios-base/; \
-    cp -a "/opt/u-baseline/${TRIPLET}/tools/librcsc/rcgvalidator" /opt/lisan/u/librcsc/; \
-    test ! -e "/opt/u-baseline/${TRIPLET}/tools/helios-base/formations-dt"; \
+    mkdir -p /opt/lisan/d/rcssserver /opt/lisan/d/helios-base/formations-dt /opt/lisan/d/librcsc; \
+    cp -a "/opt/d-reference/${TRIPLET}/tools/rcssserver/rcssserver" /opt/lisan/d/rcssserver/; \
+    cp -a "/opt/d-reference/${TRIPLET}/tools/helios-base/sample_player" /opt/lisan/d/helios-base/; \
+    cp -a "/opt/d-reference/${TRIPLET}/tools/helios-base/sample_coach" /opt/lisan/d/helios-base/; \
+    cp -a "/opt/d-reference/${TRIPLET}/tools/librcsc/rcgvalidator" /opt/lisan/d/librcsc/; \
+    test ! -e "/opt/d-reference/${TRIPLET}/tools/helios-base/formations-dt"; \
     for f in \
         before-kick-off.conf \
         defense-formation.conf \
@@ -94,12 +96,13 @@ RUN set -eux; \
         setplay-opp-formation.conf \
         setplay-our-formation.conf; \
     do \
-        cp -a "/opt/u-baseline/${TRIPLET}/share/helios-base/formations-dt/${f}" \
-              "/opt/lisan/u/helios-base/formations-dt/${f}"; \
+        cp -a "/opt/d-reference/${TRIPLET}/share/helios-base/formations-dt/${f}" \
+              "/opt/lisan/d/helios-base/formations-dt/${f}"; \
     done
 
+ARG REFERENCE_PROFILE=E1-D-reference-phase1
 RUN python3 - <<'PY'
-import hashlib, json, platform, subprocess
+import hashlib, json, os, platform, subprocess
 from pathlib import Path
 
 def sha256(p: Path) -> str:
@@ -119,32 +122,36 @@ patches = []
 for patch_path in sorted(Path("/build/battlefield/ports").glob("*/patches/*.patch")):
     rel = "battlefield/" + str(patch_path.relative_to("/build/battlefield"))
     port = patch_path.parts[-3]
-    patches.append({"port": port, "path": rel, "category": "build-only", "sha256": sha256(patch_path)})
+    fname = patch_path.name
+    if fname.startswith("0001-"):
+        cat = "build-only"
+    elif port == "rcssserver":
+        cat = "D-reference"
+    else:
+        cat = "client-profile"
+    patches.append({"port": port, "path": rel, "category": cat, "sha256": sha256(patch_path)})
 
 binaries = {}
 ldd_info = {}
 for name, p in [
-    ("rcssserver", Path("/opt/lisan/u/rcssserver/rcssserver")),
-    ("sample_player", Path("/opt/lisan/u/helios-base/sample_player")),
-    ("sample_coach", Path("/opt/lisan/u/helios-base/sample_coach")),
-    ("rcgvalidator", Path("/opt/lisan/u/librcsc/rcgvalidator")),
+    ("rcssserver", Path("/opt/lisan/d/rcssserver/rcssserver")),
+    ("sample_player", Path("/opt/lisan/d/helios-base/sample_player")),
+    ("sample_coach", Path("/opt/lisan/d/helios-base/sample_coach")),
+    ("rcgvalidator", Path("/opt/lisan/d/librcsc/rcgvalidator")),
 ]:
     if not p.is_file():
         raise SystemExit(f"ERROR: Expected binary missing: {p}")
     binaries[name] = {"path": str(p), "sha256": sha256(p), "size_bytes": p.stat().st_size}
     ldd_info[name] = run(["ldd", str(p)]).splitlines()
 
-# Verify no dynamic librcsc shadowing in sample_player or sample_coach
 for agent_bin in ("sample_player", "sample_coach"):
     if any("librcsc" in line for line in ldd_info[agent_bin]):
         raise SystemExit(f"ERROR: {agent_bin} unexpectedly dynamically links librcsc!")
 
-# Verify rcssserver does not link libexpat (guarantees compiled-in standard pitch landmarks)
 if any("expat" in line.lower() for line in ldd_info["rcssserver"]):
-    raise SystemExit("ERROR: rcssserver unexpectedly links libexpat (landmark_file XML I/O would activate)!")
+    raise SystemExit("ERROR: rcssserver unexpectedly links libexpat!")
 
-# Hash all 13 staged formation files and verify no stray files (e.g. kick-table) exist
-formations_dt = Path("/opt/lisan/u/helios-base/formations-dt")
+formations_dt = Path("/opt/lisan/d/helios-base/formations-dt")
 formations = {}
 for fp in sorted(formations_dt.iterdir()):
     if not fp.is_file() or fp.is_symlink():
@@ -153,24 +160,24 @@ for fp in sorted(formations_dt.iterdir()):
 if len(formations) != 13 or "kick-table" in formations:
     raise SystemExit(f"ERROR: Unexpected formation set in {formations_dt}: {sorted(formations)}")
 
-player_banner = run(["/opt/lisan/u/helios-base/sample_player", "--help"]).splitlines()[:10]
+player_banner = run(["/opt/lisan/d/helios-base/sample_player", "--help"]).splitlines()[:10]
 if not any("librcsc 20261229.01" in line for line in player_banner):
     raise SystemExit(f"ERROR: Unexpected librcsc banner in sample_player: {player_banner}")
 
-coach_banner = run(["/opt/lisan/u/helios-base/sample_coach", "--help"]).splitlines()[:10]
+coach_banner = run(["/opt/lisan/d/helios-base/sample_coach", "--help"]).splitlines()[:10]
 if not any("librcsc 20261229.01" in line for line in coach_banner):
     raise SystemExit(f"ERROR: Unexpected librcsc banner in sample_coach: {coach_banner}")
 
 vcpkg_list = run([
     "/usr/local/vcpkg/vcpkg",
     "list",
-    f"--x-install-root=/opt/u-baseline",
+    "--x-install-root=/opt/d-reference",
 ]).splitlines()
 
 meta = {
-    "profile": "E1-U-baseline-phase0",
-    "runtime_kind": "U",
-    "vcpkg_version": "2026.10.16",
+    "profile": os.environ["REFERENCE_PROFILE"],
+    "runtime_kind": "D",
+    "vcpkg_version": os.environ["VCPKG_VERSION"],
     "vcpkg_triplet": triplet,
     "vcpkg_packages": vcpkg_list,
     "fp_flags": ["-fno-fast-math", "-ffp-contract=off"],
@@ -185,7 +192,7 @@ meta = {
     "sample_player_banner": player_banner,
     "sample_coach_banner": coach_banner,
 }
-Path("/opt/lisan/u/build-metadata.json").write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+Path("/opt/lisan/d/build-metadata.json").write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 PY
 
 # ---- Minimal headless runtime stage ----
@@ -214,11 +221,11 @@ RUN apt-get update \
          useradd -u "${uid}" -g "${uid}" -M -s /usr/sbin/nologin "${name}"; \
        done
 
-COPY --from=builder /opt/lisan/u /opt/lisan/u
-COPY harness /opt/lisan/app/harness
-COPY scenarios/overlays /opt/lisan/app/scenarios/overlays
-COPY docker/u-baseline/entrypoint_u.py /opt/lisan/app/entrypoint_u.py
+COPY --from=builder /opt/lisan/d /opt/lisan/d
+COPY reference/harness /opt/lisan/app/harness
+COPY reference/scenarios/overlays /opt/lisan/app/scenarios/overlays
+COPY reference/entrypoint.py /opt/lisan/app/entrypoint.py
 
-RUN chmod -R a+rX /opt/lisan/u /opt/lisan/app
+RUN chmod -R a+rX /opt/lisan/d /opt/lisan/app
 
-ENTRYPOINT ["python3", "/opt/lisan/app/entrypoint_u.py"]
+ENTRYPOINT ["python3", "/opt/lisan/app/entrypoint.py"]

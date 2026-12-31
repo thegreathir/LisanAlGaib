@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Freeze and verify deterministic Phase 1 Runtime D snapshots into snapshots/<profile>/.
+"""Freeze and verify deterministic reference snapshots into snapshots/<profile>/.
 
 Supports two mutually exclusive sources:
   1. --from-matrix <DIR>: Re-verify D1 == D2 on every seed inside an existing
-     verify_d_determinism.py output directory (e.g. /tmp/d_verify/final_matrix)
-     and pack deterministic .xz snapshots.
-  2. --run-docker: Execute fresh D1 and D2 live Docker runs via ./run-docker
+     verify_d_determinism.py output directory and pack deterministic .xz snapshots.
+  2. --run-docker: Execute fresh D1 and D2 live Docker runs via reference/run-docker
      for every requested seed, verify D1 == D2, and pack deterministic .xz snapshots.
 """
 
@@ -21,9 +20,9 @@ import time
 from pathlib import Path
 from typing import Any
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+REFERENCE_ROOT = Path(__file__).resolve().parent.parent
+if str(REFERENCE_ROOT) not in sys.path:
+    sys.path.insert(0, str(REFERENCE_ROOT))
 
 from harness.manifest import load_manifest, manifest_sha256, sha256_file
 from harness.snapshots import (
@@ -35,7 +34,7 @@ from harness.snapshots import (
     profile_slug,
     verify_snapshot_profile,
 )
-from parity import execute_runner
+from parity import DEFAULT_MANIFEST, DEFAULT_RUNNER, execute_runner
 
 DEFAULT_SEEDS: list[int] = [0, 1, 7, 42, 1337, 2026, 99999, 1234567, 1000000007, 2147483647]
 
@@ -153,8 +152,8 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Execute fresh D1 and D2 live Docker runs via --runner for every seed",
     )
-    ap.add_argument("--runner", default="./run-docker", help="D runner script when using --run-docker")
-    ap.add_argument("--manifest", default="scenarios/e1_d_reference.json", help="Immutable scenario manifest JSON")
+    ap.add_argument("--runner", default=str(DEFAULT_RUNNER), help="D runner script when using --run-docker")
+    ap.add_argument("--manifest", default=str(DEFAULT_MANIFEST), help="Immutable scenario manifest JSON")
     ap.add_argument("--seeds", type=int, nargs="+", default=DEFAULT_SEEDS, help="Seeds to freeze")
     ap.add_argument("--out", help="Output profile directory (default: snapshots/<profile-slug>)")
     ap.add_argument("--preset", type=int, default=DEFAULT_XZ_PRESET, help="LZMA/xz compression preset (default: 6)")
@@ -168,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     out_profile_dir = (
         Path(args.out).resolve()
         if args.out
-        else (REPO_ROOT / "snapshots" / profile_slug(manifest["profile"])).resolve()
+        else (REFERENCE_ROOT.parent / "snapshots" / profile_slug(manifest["profile"])).resolve()
     )
 
     from_matrix = Path(args.from_matrix).resolve() if args.from_matrix else None
@@ -176,9 +175,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: --from-matrix directory does not exist: {from_matrix}", file=sys.stderr)
         return 2
 
-    if out_profile_dir.exists():
-        shutil.rmtree(out_profile_dir)
-    out_profile_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        out_profile_dir.mkdir(parents=True, exist_ok=False)
+    except FileExistsError:
+        ap.error(f"Output already exists: {out_profile_dir}. Choose a fresh --out directory.")
 
     # 1. Stage manifest.json & frozen overlay configs
     shutil.copyfile(manifest_path, out_profile_dir / "manifest.json")
@@ -187,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     config_hashes: dict[str, str] = {}
     for key in ("server_overlay", "player_overlay", "coach_overlay"):
         ov = manifest["match"][key]
-        src_ov = (REPO_ROOT / ov["path"]).resolve()
+        src_ov = (REFERENCE_ROOT / ov["path"]).resolve()
         if not src_ov.is_file():
             raise SnapshotError(f"Missing overlay config file: {src_ov}")
         actual_hash = sha256_file(src_ov)

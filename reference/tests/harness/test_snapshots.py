@@ -1,4 +1,4 @@
-"""Unit, integrity, and fail-closed tamper tests for frozen Phase 1 D snapshots."""
+"""Unit, integrity, and fail-closed tamper tests for frozen reference snapshots."""
 
 from __future__ import annotations
 
@@ -24,12 +24,12 @@ from harness.snapshots import (
     write_sha256sums,
 )
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-PROFILE_DIR = REPO_ROOT / "snapshots" / "e1-d-reference-phase1"
-MANIFEST_SRC = REPO_ROOT / "scenarios" / "e1_d_reference.json"
+REFERENCE_ROOT = Path(__file__).resolve().parents[2]
+PROFILE_DIR = REFERENCE_ROOT.parent / "snapshots" / "e1-d-reference-phase1"
+MANIFEST_SRC = REFERENCE_ROOT / "scenarios" / "e1_d_reference.json"
 
 EXPECTED_SEEDS = [0, 1, 7, 42, 1337, 2026, 99999, 1234567, 1000000007, 2147483647]
-# Exact match.rcg SHA-256 prefixes recorded in docs/reports/phase1-d-determinism.md
+# Independent match.rcg SHA-256 prefixes from the original distributed verification runs.
 EXPECTED_RCG_PREFIXES = {
     0: "b6f0a6dd9a36f17b",
     1: "da59494cc32ac128",
@@ -59,7 +59,7 @@ class TestFrozenSnapshots(unittest.TestCase):
         self.assertEqual(
             (PROFILE_DIR / "manifest.json").read_bytes(),
             MANIFEST_SRC.read_bytes(),
-            "Frozen manifest.json must match scenarios/e1_d_reference.json byte-for-byte",
+            "Frozen manifest.json must match reference/scenarios/e1_d_reference.json byte-for-byte",
         )
 
         index_data = json.loads((PROFILE_DIR / "index.json").read_text(encoding="utf-8"))
@@ -72,7 +72,7 @@ class TestFrozenSnapshots(unittest.TestCase):
             s = int(entry["seed"])
             self.assertTrue(
                 entry["match_rcg_sha256"].startswith(EXPECTED_RCG_PREFIXES[s]),
-                f"Seed {s} match.rcg hash {entry['match_rcg_sha256']} does not match Phase 1 report prefix",
+                f"Seed {s} match.rcg hash {entry['match_rcg_sha256']} does not match verified reference prefix",
             )
             seed_dir = PROFILE_DIR / f"seed_{s}"
             for arc in SEED_ARCHIVE_FILES:
@@ -194,7 +194,7 @@ class TestFrozenSnapshots(unittest.TestCase):
                 verify_snapshot_seed(prof, 42, deep=False)
 
     def test_parity_cli_reference_snapshot(self) -> None:
-        parity_py = REPO_ROOT / "parity.py"
+        parity_py = REFERENCE_ROOT / "parity.py"
         with tempfile.TemporaryDirectory(prefix="lisan_parity_snap_") as tmp:
             tmp_path = Path(tmp)
 

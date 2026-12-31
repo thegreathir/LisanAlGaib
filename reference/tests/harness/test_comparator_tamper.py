@@ -1,4 +1,4 @@
-"""Comparator tamper & negative-detection tests required by Phase 0 exit criteria (49 artifacts)."""
+"""Comparator tamper & negative-detection tests (49 artifacts)."""
 
 from __future__ import annotations
 
@@ -38,9 +38,10 @@ from harness.trace_v1 import (
     parse_agent_id,
 )
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-BASELINE_MANIFEST_PATH = REPO_ROOT / "scenarios" / "e1_u_baseline.json"
-ARM64_MANIFEST_PATH = REPO_ROOT / "scenarios" / "e1_u_baseline_arm64.json"
+REFERENCE_ROOT = Path(__file__).resolve().parents[2]
+FIXTURE_ROOT = REFERENCE_ROOT / "tests" / "fixtures"
+BASELINE_MANIFEST_PATH = FIXTURE_ROOT / "scenarios" / "e1_u_baseline.json"
+ARM64_MANIFEST_PATH = FIXTURE_ROOT / "scenarios" / "e1_u_baseline_arm64.json"
 
 
 def _build_synthetic_rcg(
@@ -632,11 +633,11 @@ class TestComparatorTamper(unittest.TestCase):
         }
         meta["formations"]["offense-formation.conf"] = "0" * 64
         with self.assertRaises(ManifestError) as cm:
-            verify_runtime_environment(self.manifest, build_metadata=meta, repo_root=REPO_ROOT)
+            verify_runtime_environment(self.manifest, build_metadata=meta, overlay_root=FIXTURE_ROOT)
         self.assertIn("offense-formation.conf", str(cm.exception))
 
     def test_d_reference_manifest_valid(self) -> None:
-        d_manifest = load_manifest(REPO_ROOT / "scenarios" / "e1_d_reference.json")
+        d_manifest = load_manifest(REFERENCE_ROOT / "scenarios" / "e1_d_reference.json")
         self.assertEqual(d_manifest["runtime_kind"], "D")
         self.assertEqual(d_manifest["profile"], "E1-D-reference-phase1")
         d_cats = {p["category"] for p in d_manifest["sources"]["patches"] if p["port"] == "rcssserver"}

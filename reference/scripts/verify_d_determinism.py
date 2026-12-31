@@ -18,21 +18,19 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import json
-import os
-import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
 from typing import Any
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+REFERENCE_ROOT = Path(__file__).resolve().parent.parent
+if str(REFERENCE_ROOT) not in sys.path:
+    sys.path.insert(0, str(REFERENCE_ROOT))
 
 from harness.comparator import compare_runs
 from harness.manifest import load_manifest
-from parity import execute_runner
+from parity import DEFAULT_MANIFEST, DEFAULT_RUNNER, execute_runner
 
 DEFAULT_SEEDS = [0, 1, 7, 42, 1337, 2026, 99999, 1234567, 1000000007, 2147483647]
 
@@ -171,7 +169,7 @@ def _run_negative_tests(
         p = subprocess.run(
             [
                 sys.executable,
-                str(Path(__file__).resolve().parent.parent / "parity.py"),
+                str(REFERENCE_ROOT / "parity.py"),
                 "--reference",
                 runner,
                 "--manifest",
@@ -242,8 +240,8 @@ def _run_negative_tests(
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Verify Runtime D determinism across seeds, stress, and negative tests")
-    ap.add_argument("--runner", default="./run-docker", help="D runner script (default: ./run-docker)")
-    ap.add_argument("--manifest", default="scenarios/e1_d_reference.json", help="D manifest JSON")
+    ap.add_argument("--runner", default=str(DEFAULT_RUNNER), help="D runner script (default: reference/run-docker)")
+    ap.add_argument("--manifest", default=str(DEFAULT_MANIFEST), help="D manifest JSON")
     ap.add_argument("--seeds", type=int, nargs="+", default=DEFAULT_SEEDS, help="Seeds to compare (D1==D2)")
     ap.add_argument("--stress-seeds", type=int, nargs="+", default=[42, 2026], help="Seeds for adversarial stress suite")
     ap.add_argument("--jobs", type=int, default=4, help="Max concurrent Docker seed pairs (default: 4)")
@@ -256,9 +254,10 @@ def main() -> int:
     manifest_path = Path(args.manifest).resolve()
     manifest = load_manifest(manifest_path)
     out_dir = Path(args.out).resolve()
-    if out_dir.exists():
-        shutil.rmtree(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        out_dir.mkdir(parents=True, exist_ok=False)
+    except FileExistsError:
+        ap.error(f"Output already exists: {out_dir}. Choose a fresh --out directory.")
 
     summary: dict[str, Any] = {
         "manifest": str(manifest_path),
