@@ -1,10 +1,25 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
   "name": "battlefield",
-  "version-semver": "0.1.0",
+  "version-semver": "0.2.0",
   "dependencies": [
-    "rcssserver",
     "librcsc",
     "helios-base"
-  ]
+  ],
+  "features": {
+    "tests": {
+      "description": "Catch2 unit tests and pure-C++ frozen snapshot verification (xz/tar/json)",
+      "dependencies": [
+        "catch2",
+        "liblzma",
+        "nlohmann-json"
+      ]
+    },
+    "legacy-ports-check": {
+      "description": "Legacy upstream port link smoke test (verify_ports_link)",
+      "dependencies": [
+        "rcssserver"
+      ]
+    }
+  }
 }

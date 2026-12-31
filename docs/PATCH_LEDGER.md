@@ -13,6 +13,8 @@ Living ledger of every overlay patch maintained under `battlefield/ports/<port>/
 3. **Independent review required** for every `D-reference` and `isolation` patch so a shared bug cannot silently become the reference specification.
 4. **If D changes**, issue a new E1 profile revision and re-run full D self-comparison (`D1 = D2`) before comparing Q or T.
 
+5. **Vendored forks are not port patches but must be ledgered.** Copying upstream source into `battlefield/src/` and modifying it bypasses the numbered-patch mechanism, so every such fork is recorded below under category `isolation` with its pin, scope, and stock-label impact.
+
 ---
 
 ## Active Patches
@@ -37,3 +39,16 @@ Living ledger of every overlay patch maintained under `battlefield/ports/<port>/
 | Phase 1 | `rcssserver` | Scripted 24-agent roster admission, poll-isolated UDP intake queues, `done`-gated single canonical seeded-shuffle commit, clean `time_over` drain, fail-closed watchdog/privilege abort | `D-reference` (Implemented: `0004`) |
 | Phase 1 (if required) | `helios-base` / `librcsc` | Only if live readiness or UDP packet ordering cannot be verified unmodified — requires new client profile label | `client-profile` |
 | Phase 2 | `rcssserver`, `librcsc`, `helios-base` | Extract static/global/singleton state into instance-owned objects (see [`STATE_INVENTORY.md`](STATE_INVENTORY.md)) | `isolation` |
+
+---
+
+## Vendored Forks (`isolation`, in-tree under `battlefield/src/`)
+
+These are **not** overlay-port patches (`battlefield/ports/` is unchanged by `feat/battlefield-cpp-engine`). They are modified copies of pinned upstream sources compiled into `battlefield_agent`. They **disqualify any "stock helios-base / librcsc" claim** for the embedded runtime; equivalence to the stock **D** clients is established only by the byte-for-byte Catch2 suite (all 10 frozen seeds, 490 artifacts + 10 `commit_diag.jsonl`).
+
+| ID | Source Pin | In-tree Location | Category | Stock-Label Impact | Summary | Reviewed By |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `V-01` | `librcsc` `a29e97a4c6cc18f231deed0d3465eab9421113e8` | `battlefield/src/agent/world/` (~50 files: `world_model`, `self_object`, `object_table`, `localization_default`, `intercept_*`, `see_state`, `view_grid_map`, `say_message_builder`, ...) | `isolation` | **Disqualifies stock-librcsc claim** for embedded runtime. | Every static/singleton moved into instance-owned context (`LocalizationDefault` private `mt19937(49827140)`, `ViewGridMap`, `SeeState`, teammate history); s-expression `parse()` replaced by typed `protocol::Obs*` ingestion; `ActionEffector` emits typed `protocol::Cmd*`; `rcsc::dlog` replaced by a zero-I/O stub; upstream quirks preserved (`M_fullstate_time` default `(0,0)`, `BodySensor::parseAttentionto` `%7[^)]`). | Pending independent review |
+| `V-02` | `helios-base` `6fcfbf5b296d3af8bec2b5bcfe1b8d72f484cf37` | `battlefield/src/agent/player/` (~230 files: `Strategy`, planners, `Body_*`/`Neck_*`/`Bhv_*`, roles, `SampleCommunication`) and `battlefield/src/agent/coach/` | `isolation` | **Disqualifies stock-helios-base claim** for embedded runtime. | ~40 mutable statics/singletons (`Strategy::instance()`, `ActionChainHolder`, `FieldAnalyzer`, `KickTable`, generators, `Bhv_BasicTackle`, `Bhv_GoalieFreeKick`, `SampleCoach` first-sub flag, per-process latched `SHOOT_ANGLE_THRESHOLD`) made instance-owned; kick table and formations shared only as immutable `KickTableData` / `FormationSet`; `InterceptEvaluator::create()` returns `nullptr` to match the frozen D binary (static-archive linkage drops the registrar). | Pending independent review |
+
+Policy 3 (independent review) is **not yet satisfied** for `V-01` / `V-02`; byte-exact parity against **D** is the only current evidence.

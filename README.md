@@ -12,7 +12,7 @@ Build a frozen, deterministic distributed 11v11 (+ 2 online coaches) reference (
 
 `U (clean upstream) → D (distributed reference) → Q (in-memory text) → T (typed embedded) → Python`
 
-> **Status:** **Phase 0 & Phase 1 complete** — clean **U** baseline, immutable manifests, 24-agent UDP capture harness, Trace v1 schema, 49-artifact `parity.py` comparator, and the **frozen deterministic distributed reference (D)** (`10/10` diverse seeds byte-for-byte identical across all 49 artifacts, `8/8` adversarial stress runs, `6/6` fail-closed negative tests, zero client patches; see [`docs/reports/phase1-d-determinism.md`](docs/reports/phase1-d-determinism.md)). Phases 2–5 not yet started.
+> **Status:** **Phase 0 & Phase 1 complete** — clean **U** baseline, immutable manifests, 24-agent UDP capture harness, Trace v1 schema, 49-artifact `parity.py` comparator, and the **frozen deterministic distributed reference (D)** (`10/10` diverse seeds byte-for-byte identical across all 49 artifacts, `8/8` adversarial stress runs, `6/6` fail-closed negative tests, zero client patches; see [`docs/reports/phase1-d-determinism.md`](docs/reports/phase1-d-determinism.md)). On branch `feat/battlefield-cpp-engine`, a single-threaded embedded C++20 engine (`battlefield/`: typed `sim` + state-isolated HELIOS agent fork + `MatchRunner`) passes a 23-test Catch2 suite byte-for-byte against all 10 frozen D snapshots; see [`docs/BATTLEFIELD_CPP_DESIGN.md`](docs/BATTLEFIELD_CPP_DESIGN.md). It skips the planned Q stage (Phase 3) and Python bindings (Phase 5) are not started; the Phase 2–4 gates still need formal review.
 
 ## Repository Structure
 
@@ -50,4 +50,5 @@ Upstream sources are never forked or silently modified; all changes are tracked 
 - [`docs/phases/README.md`](docs/phases/README.md) — Phase roadmap (Phase 0 through Phase 5) and stop conditions
 - [`docs/TRACE_AND_HARNESS.md`](docs/TRACE_AND_HARNESS.md) — 49-artifact parity contract, `parity.py` interface, Trace v1, and release matrix
 - [`docs/TRACE_V1_SCHEMA.md`](docs/TRACE_V1_SCHEMA.md) — Normative Trace v1 binary format for players and online coaches
+- [`docs/BATTLEFIELD_CPP_DESIGN.md`](docs/BATTLEFIELD_CPP_DESIGN.md) — Embedded C++20 engine architecture, vendored-fork provenance, and 5-layer Catch2 snapshot suite
 - [`docs/reports/phase1-d-determinism.md`](docs/reports/phase1-d-determinism.md) — Phase 1 deterministic **D** experiment report (10-seed matrix, stress invariance, and negative tests)
