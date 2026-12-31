@@ -8,7 +8,7 @@ All patches must also be recorded in [`docs/PATCH_LEDGER.md`](../../docs/PATCH_L
 
 | Port | Upstream Repo | Ref / Commit | Version |
 | :--- | :--- | :--- | :--- |
-| `rcssserver` | `rcsoccersim/rcssserver` | `rcssserver-19.0.0` (`ce870013f2`) | `19.0.0` |
+| `rcssserver` | `rcsoccersim/rcssserver` | `rcssserver-19.0.0` (`ce870013f2`) | `19.0.0#1` (`D-reference` patches `0002`–`0004`) |
 | `librcsc` | `helios-base/librcsc` | `a29e97a4c6cc18f231deed0d3465eab9421113e8` | `20261229.01` |
 | `helios-base` | `helios-base/helios-base` | `6fcfbf5b296d3af8bec2b5bcfe1b8d72f484cf37` | `2026-12-29` |
 

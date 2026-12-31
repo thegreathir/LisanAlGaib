@@ -1,0 +1,184 @@
+{
+  "manifest_schema_version": 1,
+  "scenario_id": "e1-d-reference-11v11-competition-helios-vs-helios",
+  "profile": "E1-D-reference-phase1",
+  "runtime_kind": "D",
+  "schedule_version": "e1-d-poll-isolated-v1",
+  "trace_schema_version": 1,
+  "docker": {
+    "image_tag": "lisan-al-gaib/d-reference:phase1",
+    "image_digest": "sha256:675b1cd921dddd3563dacd97be03225bdb27a1ace1bf74521cc19f4700facea3",
+    "base_image_digest": "sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09"
+  },
+  "sources": {
+    "rcssserver": {
+      "repo": "rcsoccersim/rcssserver",
+      "ref": "rcssserver-19.0.0",
+      "commit": "ce870013f2c6b31b9e93774abb2822c2f346c287"
+    },
+    "librcsc": {
+      "repo": "helios-base/librcsc",
+      "commit": "a29e97a4c6cc18f231deed0d3465eab9421113e8"
+    },
+    "helios_base": {
+      "repo": "helios-base/helios-base",
+      "commit": "6fcfbf5b296d3af8bec2b5bcfe1b8d72f484cf37"
+    },
+    "vcpkg_version": "2026.10.16",
+    "patches": [
+      {
+        "category": "build-only",
+        "path": "battlefield/ports/helios-base/patches/0001-expose-libraries-and-install.patch",
+        "port": "helios-base",
+        "sha256": "2e16d32c2ed094f13219c7e4413347b3d0436c9bec538626c1227aa88d64cf39"
+      },
+      {
+        "category": "build-only",
+        "path": "battlefield/ports/librcsc/patches/0001-vcpkg-cmake-support.patch",
+        "port": "librcsc",
+        "sha256": "5b29ac2fe9a1683517b78837256b67e1bc9ba6143dadf351c9b926dcda2b48e9"
+      },
+      {
+        "category": "build-only",
+        "path": "battlefield/ports/rcssserver/patches/0001-vcpkg-cmake-support.patch",
+        "port": "rcssserver",
+        "sha256": "1cd762373146e53b032dcce371383df90b9a46e1d58fb4cfbd1d7471920a28ee"
+      },
+      {
+        "category": "D-reference",
+        "path": "battlefield/ports/rcssserver/patches/0002-deterministic-seed-contract.patch",
+        "port": "rcssserver",
+        "sha256": "b983cd473365d6c6c36bed57072726c64f6e940bc66b2a401bd3ce1e2c3779c6"
+      },
+      {
+        "category": "D-reference",
+        "path": "battlefield/ports/rcssserver/patches/0003-deterministic-pointer-order.patch",
+        "port": "rcssserver",
+        "sha256": "06be46bff462eae8b6f90af203ac591972be9d3772e3c222b40f3acd6ed64c3d"
+      },
+      {
+        "category": "D-reference",
+        "path": "battlefield/ports/rcssserver/patches/0004-deterministic-startup-and-sync-round.patch",
+        "port": "rcssserver",
+        "sha256": "4158faf02b875a9edf0ddfbbbf96683eea70a17d310f1e6f41ece110b9138615"
+      }
+    ]
+  },
+  "toolchain": {
+    "os": "Ubuntu 24.04.5 LTS",
+    "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "cxx_stdlib": "libstdc++6 14.2.0-4ubuntu2~24.04.2",
+    "target_arch": "x86_64",
+    "required_cpu_flags": [
+      "sse",
+      "sse2"
+    ],
+    "fp_flags": [
+      "-fno-fast-math",
+      "-ffp-contract=off"
+    ],
+    "rounding_mode": "FE_TONEAREST",
+    "vcpkg_triplet": "x64-linux-e1"
+  },
+  "runtime_env": {
+    "LC_ALL": "C",
+    "LANG": "C",
+    "TZ": "UTC",
+    "inference_backend": "none",
+    "threads": 1
+  },
+  "match": {
+    "protocol_version": 18,
+    "game_log_format": "ULG6",
+    "game_log_compression": 0,
+    "synch_mode": true,
+    "synch_see": true,
+    "use_communication": true,
+    "allow_online_coaches": true,
+    "allow_offline_trainers": false,
+    "allow_monitors": false,
+    "allow_fullstate": false,
+    "allow_debug": false,
+    "nr_normal_halfs": 2,
+    "half_time": 300,
+    "nr_extra_halfs": 0,
+    "penalty_shoot_outs": false,
+    "server_overlay": {
+      "path": "scenarios/overlays/server_d_e1.conf",
+      "sha256": "b50a1a9bec7962e2def1b7cb62da1d3fc56f7f0b6b0df7560a4efbf3b85b869b"
+    },
+    "player_overlay": {
+      "path": "scenarios/overlays/player_d_e1.conf",
+      "sha256": "86b5e5ce5e93476aa8ee739aff2b29f359a0f10cbbeda40f829b76b0c90bd39f"
+    },
+    "coach_overlay": {
+      "path": "scenarios/overlays/coach_d_e1.conf",
+      "sha256": "57fbcc03f5aa01beb18e576c70f257440dd42c5d1d96a46c85e1467a0d9e8405"
+    },
+    "formations": {
+      "dir": "formations-dt",
+      "files": {
+        "before-kick-off.conf": "674627320e0bc2840c167dbfc45fd142ed870251758fc8b993d0bce5d3d3bd0d",
+        "defense-formation.conf": "f94b49aca6d9f3dabbd01aeb276b4aca6824643337471a3626e2a0d4b8cbea89",
+        "goal-kick-opp.conf": "548f1e924bef964bb5a22abfcd9e87c5a9cd1d32f1e104700ab4382451455f17",
+        "goal-kick-our.conf": "cdbda1899d5dc4381968ee1dc9d7d7435f37213c61b36fb5b22766c9ff8c329a",
+        "goalie-catch-opp.conf": "ba3f7f3d0e8247d35784f0506f1e59d68c806b0e3bb3f1479a79965bc45f15a2",
+        "goalie-catch-our.conf": "5ec5f64ee83eda7652554461cd3d02395f9150ded1bd454835b2c5883b1fffe6",
+        "indirect-freekick-opp-formation.conf": "895cb628966901a5f68a2dc26b5833e768d2be1fa090bc9b63ca03d6fdbc7e48",
+        "indirect-freekick-our-formation.conf": "60d508d83b904867f4314b90cd3b1bac85d424ec9fe65c11a0334258459a39fa",
+        "kickin-our-formation.conf": "71ee2beee171894fec95be09023bc18df1805aa9b5728f62ab55ae216c3d5272",
+        "normal-formation.conf": "f94b49aca6d9f3dabbd01aeb276b4aca6824643337471a3626e2a0d4b8cbea89",
+        "offense-formation.conf": "f94b49aca6d9f3dabbd01aeb276b4aca6824643337471a3626e2a0d4b8cbea89",
+        "setplay-opp-formation.conf": "4e9344d0f7398f79afbb84e5c1a7b94ab398ac8c271548c5653502c85555034f",
+        "setplay-our-formation.conf": "45a6146a254526cdad9d98a16036d85e2b0d02881dd4f12ae4d0bf67c85d23c8"
+      }
+    },
+    "expected_player_params": {
+      "player_types": 18,
+      "pt_max": 1,
+      "subs_max": 3,
+      "allow_mult_default_type": false
+    },
+    "teams": {
+      "L": {
+        "name": "HELIOS_L",
+        "profile": "helios-base-clean-U",
+        "coach_profile": "helios-base-coach-clean-U",
+        "goalie_unum": 1
+      },
+      "R": {
+        "name": "HELIOS_R",
+        "profile": "helios-base-clean-U",
+        "coach_profile": "helios-base-coach-clean-U",
+        "goalie_unum": 1
+      }
+    },
+    "expected_roster": [
+      "L01",
+      "L02",
+      "L03",
+      "L04",
+      "L05",
+      "L06",
+      "L07",
+      "L08",
+      "L09",
+      "L10",
+      "L11",
+      "R01",
+      "R02",
+      "R03",
+      "R04",
+      "R05",
+      "R06",
+      "R07",
+      "R08",
+      "R09",
+      "R10",
+      "R11",
+      "LC",
+      "RC"
+    ],
+    "model_hashes": {}
+  }
+}

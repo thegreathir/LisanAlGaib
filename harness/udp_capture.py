@@ -8,6 +8,7 @@ player port (6000) and online coach port (6002).
 
 from __future__ import annotations
 
+import heapq
 import json
 import re
 import selectors
@@ -17,7 +18,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, BinaryIO, Iterator
+from typing import Any, BinaryIO, Callable, Iterator
 
 CAPTURE_MAGIC = b"LGUDP01\x00"
 FRAME_FMT = "!QBBHHqI"
@@ -103,6 +104,14 @@ class AgentSlot:
     s2p_packets: int = 0
     p2s_bytes: int = 0
     s2p_bytes: int = 0
+    saw_ok_synch_see: bool = False
+    saw_ok_clang: bool = False
+    saw_ok_eye: bool = False
+    player_type_count: int = 0
+    clang_ver_count: int = 0
+    think_count: int = 0
+    p2s_done_count: int = 0
+    last_deliver_ns: int = 0
     violations: list[str] = field(default_factory=list)
 
     @property
@@ -122,11 +131,15 @@ class UdpBoundaryProxy:
         server_port: int = 6000,
         olcoach_port: int = 6002,
         capture_path: Path,
+        delay_schedule: Callable[[AgentSlot, bytes], float] | None = None,
     ) -> None:
         self.server_host = server_host
         self.server_port = server_port
         self.olcoach_port = olcoach_port
         self.capture_path = capture_path
+        self._delay_schedule = delay_schedule
+        self._delayed_heap: list[tuple[int, int, AgentSlot, bytes, tuple[str, int]]] = []
+        self._delay_seq = 0
         self._selector = selectors.DefaultSelector()
         self._slots: list[AgentSlot] = []
         self._stop_event = threading.Event()
@@ -217,6 +230,19 @@ class UdpBoundaryProxy:
         if addr[0] != "127.0.0.1":
             slot.violations.append(f"Non-loopback agent endpoint {addr} on slot {slot.slot_id}")
             return
+        if payload.startswith(b"(ok synch_see)"):
+            slot.saw_ok_synch_see = True
+        elif payload.startswith(b"(ok clang "):
+            slot.saw_ok_clang = True
+        elif payload.startswith(b"(ok eye on)"):
+            slot.saw_ok_eye = True
+        elif payload.startswith(b"(player_type "):
+            slot.player_type_count += 1
+        elif payload.startswith(b"(clang "):
+            slot.clang_ver_count += 1
+        elif payload.startswith(b"(think)"):
+            slot.think_count += 1
+
         if slot.agent_addr is None:
             slot.agent_addr = addr
         elif slot.agent_addr != addr:
@@ -247,7 +273,21 @@ class UdpBoundaryProxy:
         )
         slot.p2s_packets += 1
         slot.p2s_bytes += len(payload)
-        slot.server_sock.sendto(payload, target)
+        if b"(done)" in payload:
+            slot.p2s_done_count += 1
+        delay_sec = self._delay_schedule(slot, payload) if self._delay_schedule is not None else 0.0
+        if delay_sec > 0.0:
+            deliver_ns = max(ts_ns + int(delay_sec * 1e9), slot.last_deliver_ns)
+            slot.last_deliver_ns = deliver_ns
+            heapq.heappush(self._delayed_heap, (deliver_ns, self._delay_seq, slot, payload, target))
+            self._delay_seq += 1
+        elif self._delayed_heap and slot.last_deliver_ns > ts_ns:
+            # Preserve per-slot FIFO order when an earlier datagram on this slot is still delayed
+            deliver_ns = slot.last_deliver_ns
+            heapq.heappush(self._delayed_heap, (deliver_ns, self._delay_seq, slot, payload, target))
+            self._delay_seq += 1
+        else:
+            slot.server_sock.sendto(payload, target)
 
     def _handle_server_packet(self, slot: AgentSlot, payload: bytes, addr: tuple[str, int]) -> None:
         ts_ns = time.monotonic_ns()
@@ -283,6 +323,19 @@ class UdpBoundaryProxy:
                     slot.registered_ts_ns = ts_ns
                     self._reg_counter += 1
 
+        if payload.startswith(b"(ok synch_see)"):
+            slot.saw_ok_synch_see = True
+        elif payload.startswith(b"(ok clang "):
+            slot.saw_ok_clang = True
+        elif payload.startswith(b"(ok eye on)"):
+            slot.saw_ok_eye = True
+        elif payload.startswith(b"(player_type "):
+            slot.player_type_count += 1
+        elif payload.startswith(b"(clang "):
+            slot.clang_ver_count += 1
+        elif payload.startswith(b"(think)"):
+            slot.think_count += 1
+
         if slot.agent_addr is None:
             slot.violations.append(f"Server packet arrived before agent endpoint locked on slot {slot.slot_id}")
             return
@@ -299,10 +352,23 @@ class UdpBoundaryProxy:
         slot.s2p_bytes += len(payload)
         slot.agent_sock.sendto(payload, slot.agent_addr)
 
+    def _flush_due_delayed(self, force_all: bool = False) -> None:
+        if not self._delayed_heap:
+            return
+        now_ns = time.monotonic_ns()
+        while self._delayed_heap and (force_all or self._delayed_heap[0][0] <= now_ns):
+            _, _, slot, payload, target = heapq.heappop(self._delayed_heap)
+            slot.server_sock.sendto(payload, target)
+
     def _drain_ready(self, timeout: float) -> bool:
+        self._flush_due_delayed(force_all=False)
+        if self._delayed_heap:
+            rem = max(0.0, (self._delayed_heap[0][0] - time.monotonic_ns()) / 1e9)
+            timeout = min(timeout, rem)
         events = self._selector.select(timeout=timeout)
+        self._flush_due_delayed(force_all=False)
         if not events:
-            return False
+            return bool(self._delayed_heap)
         for key, _ in events:
             slot, origin = key.data
             sock: socket.socket = key.fileobj  # type: ignore[assignment]
@@ -315,12 +381,14 @@ class UdpBoundaryProxy:
                     self._handle_agent_packet(slot, payload, addr)
                 else:
                     self._handle_server_packet(slot, payload, addr)
+        self._flush_due_delayed(force_all=False)
         return True
 
     def _run_loop(self) -> None:
         try:
             while not self._stop_event.is_set():
                 self._drain_ready(0.02)
+            self._flush_due_delayed(force_all=True)
             drain_deadline = time.monotonic() + 0.2
             while time.monotonic() < drain_deadline:
                 if not self._drain_ready(0.02):
@@ -328,6 +396,7 @@ class UdpBoundaryProxy:
         except Exception as exc:  # pragma: no cover - surfaced via fatal_errors
             self.fatal_errors.append(f"{type(exc).__name__}: {exc}")
         finally:
+            self._flush_due_delayed(force_all=True)
             if self._fp is not None:
                 self._fp.flush()
                 self._fp.close()

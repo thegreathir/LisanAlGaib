@@ -1,0 +1,103 @@
+diff --git a/src/audio.cpp b/src/audio.cpp
+index 08435f6..63f4609 100644
+--- a/src/audio.cpp
++++ b/src/audio.cpp
+@@ -614,6 +614,17 @@ AudioSenderPlayerv8::sendCachedNonSelfPlayerAudio( const Player & player,
+     }
+ }
+ 
++bool
++AudioSenderPlayerv8::PlayerKeyLess::operator()( const Player * lhs,
++                                                const Player * rhs ) const
++{
++    if ( lhs == rhs ) return false;
++    if ( ! lhs ) return true;
++    if ( ! rhs ) return false;
++    if ( lhs->side() != rhs->side() ) return lhs->side() < rhs->side();
++    return lhs->unum() < rhs->unum();
++}
++
+ AudioSenderPlayerv8::Unfocused::key_value_t
+ AudioSenderPlayerv8::Unfocused::getMsg( msg_cont_t & msgs )
+ {
+diff --git a/src/audio.h b/src/audio.h
+index 4ce78bb..8fe531b 100644
+--- a/src/audio.h
++++ b/src/audio.h
+@@ -378,7 +378,12 @@ protected:
+     typedef const Coach* coach_key_t;
+     typedef std::pair< coach_key_t, char* > coach_key_value_t;
+ 
+-    typedef std::multimap< player_key_t, char* > player_msg_cont_t;
++    struct PlayerKeyLess {
++        bool operator()( const Player * lhs,
++                         const Player * rhs ) const;
++    };
++
++    typedef std::multimap< player_key_t, char*, PlayerKeyLess > player_msg_cont_t;
+     typedef std::list< char* > self_msg_cont_t;
+     typedef std::list< coach_key_value_t > coach_msg_cont_t;
+ 
+diff --git a/src/coach.cpp b/src/coach.cpp
+index e0a91a9..20601d3 100644
+--- a/src/coach.cpp
++++ b/src/coach.cpp
+@@ -1648,8 +1648,20 @@ OnlineCoach::change_player_types( const char * command )
+     // parse the player type assignment
+     //
+ 
+-    // key: unum, value: type id
+-    std::map< const Player *, int > new_assign_map;
++    // key: player ordered canonically by (side, unum), value: type id
++    struct PlayerPtrLess {
++        bool operator()( const Player * lhs,
++                         const Player * rhs ) const
++        {
++            if ( lhs == rhs ) return false;
++            if ( ! lhs ) return true;
++            if ( ! rhs ) return false;
++            if ( lhs->side() != rhs->side() ) return lhs->side() < rhs->side();
++            return lhs->unum() < rhs->unum();
++        }
++    };
++    typedef std::map< const Player *, int, PlayerPtrLess > AssignMap;
++    AssignMap new_assign_map;
+ 
+     while ( *command == '(' )
+     {
+@@ -1707,7 +1719,7 @@ OnlineCoach::change_player_types( const char * command )
+     }
+ 
+     // copy the assigment map contained in the command
+-    const std::map< const Player *, int > command_assign_map = new_assign_map;
++    const AssignMap command_assign_map = new_assign_map;
+ 
+     // add the prevous assignment
+     for ( int i = 0; i < M_team.size(); ++i )
+@@ -1715,7 +1727,7 @@ OnlineCoach::change_player_types( const char * command )
+         const Player * p = M_team.player( i );
+         if ( p )
+         {
+-            std::map< const Player *, int >::iterator it = new_assign_map.find( p );
++            AssignMap::iterator it = new_assign_map.find( p );
+             if ( it == new_assign_map.end() )
+             {
+                 new_assign_map.insert( std::make_pair( p, p->playerTypeId() ) );
+@@ -1734,7 +1746,7 @@ OnlineCoach::change_player_types( const char * command )
+             type_count[ id ] = 0;
+         }
+ 
+-        for ( std::map< const Player *, int >::iterator it = new_assign_map.begin();
++        for ( AssignMap::iterator it = new_assign_map.begin();
+               it != new_assign_map.end();
+               ++it )
+         {
+@@ -1769,7 +1781,7 @@ OnlineCoach::change_player_types( const char * command )
+     }
+ 
+     // substitute & send ok message
+-    for ( std::map< const Player *, int >::const_iterator it = command_assign_map.begin();
++    for ( AssignMap::const_iterator it = command_assign_map.begin();
+           it != command_assign_map.end();
+           ++it )
+     {

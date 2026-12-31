@@ -6,8 +6,8 @@ Instructions and engineering invariants for AI agents and contributors working i
 
 **LisanAlGaib** builds a deterministic, high-throughput, embedded RoboCup 2D Soccer Simulation engine in C++ (`battlefield/`, C++ namespace `lisan_al_gaib`) proven byte-for-byte equivalent to a frozen distributed 11v11 reference (**Profile E1**), and exposes it to a Python reinforcement learning (RL) training project.
 
-- **Current status:** Phase 0 complete (clean **U** Docker baseline, immutable manifests, 24-agent UDP capture harness, Trace v1 schema, 49-artifact `parity.py` comparator & tamper tests, empty-poll repro, and live **U** diagnostics). **No behavioural simulator patches, embedded engine, or Python bindings are implemented yet (Phases 1–5).**
-- **Existing code:** Pinned vcpkg overlay ports (`rcssserver`, `librcsc`, `helios-base`), link smoke test [`battlefield/tests/verify_ports_link.cpp`](battlefield/tests/verify_ports_link.cpp), Docker **U** baseline (`docker/u-baseline/`), immutable scenario manifests (`scenarios/`), capture/Trace v1/parity harness (`harness/`, `parity.py`, `run-u-docker`), and harness unit tests (`tests/harness/`).
+- **Current status:** **Phase 0 & Phase 1 complete** — clean **U** Docker baseline, immutable manifests, 24-agent UDP capture harness, Trace v1 schema, 49-artifact `parity.py` comparator & tamper tests, empty-poll repro, live **U** diagnostics, **and frozen deterministic distributed reference (D)** (`rcssserver` `D-reference` patches `0002`–`0004`, unmodified HELIOS Base clients, `./run-docker`, `scenarios/e1_d_reference.json`, `10/10` seeds + `8/8` stress + `6/6` negative tests passing; see [`docs/reports/phase1-d-determinism.md`](docs/reports/phase1-d-determinism.md)). **State isolation, embedded engine (**Q**/**T**), and Python bindings are not yet implemented (Phases 2–5).**
+- **Existing code:** Pinned vcpkg overlay ports (`rcssserver` `19.0.0#1` with `D-reference` patches `0002`–`0004`, `librcsc`, `helios-base`), link smoke test [`battlefield/tests/verify_ports_link.cpp`](battlefield/tests/verify_ports_link.cpp), Docker **U** and **D** images (`docker/u-baseline/`, `docker/d-reference/`), immutable scenario manifests (`scenarios/`), capture/Trace v1/parity harness (`harness/`, `parity.py`, `run-u-docker`, `run-docker`, `scripts/verify_d_determinism.py`), and harness unit tests (`tests/harness/`).
 - **Authoritative specification:** Read [`docs/SPEC.md`](docs/SPEC.md) before designing or changing any runtime, protocol, or test behaviour.
 
 ---
@@ -20,6 +20,7 @@ LisanAlGaib/
 ├── README.md                        # Project overview & roadmap
 ├── parity.py                        # Strict 49-artifact parity runner & comparator CLI
 ├── run-u-docker                     # Host wrapper for Clean U Docker runs
+├── run-docker                       # Host wrapper for Frozen Deterministic D Docker runs
 ├── .devcontainer/                   # Headless Ubuntu 24.04 + vcpkg + Docker-in-Docker devcontainer
 ├── battlefield/                     # C++20 library (namespace lisan_al_gaib) & vcpkg overlay ports
 │   ├── CMakeLists.txt               # CMake project: battlefield
@@ -29,10 +30,12 @@ LisanAlGaib/
 │   ├── vcpkg-configuration.json     # Overlay port registry pointing to ./ports
 │   ├── ports/                       # Pinned upstream overlay ports & numbered patches
 │   └── tests/                       # C++ tests (currently verify_ports_link.cpp)
-├── docker/u-baseline/               # Clean upstream (U) multi-stage Docker image & isolated entrypoint
+├── docker/
+│   ├── u-baseline/                  # Clean upstream (U) multi-stage Docker image & isolated entrypoint
+│   └── d-reference/                 # Frozen deterministic (D) Docker image & isolated entrypoint
 ├── harness/                         # Manifest loader, UDP boundary proxy, Trace v1, Protocol v18 decoder, comparator
-├── scenarios/                       # Manifest JSON schema, pinned E1 manifests, server/player/coach overlays
-├── scripts/                         # Reproducibility scripts (empty-poll experiment)
+├── scenarios/                       # Manifest JSON schema, pinned U/D E1 manifests, server/player/coach overlays
+├── scripts/                         # Reproducibility & verification scripts (empty-poll, multi-seed D matrix)
 ├── tests/harness/                   # Trace v1, Protocol v18 decoder & comparator tamper unit tests
 └── docs/
     ├── SPEC.md                      # Complete E1 Decision Record & Specification
@@ -44,7 +47,7 @@ LisanAlGaib/
     └── phases/                      # Actionable phase specs (Phase 0 through Phase 5)
 ```
 
-*(Future Python training package, Phase 1 frozen **D** runner, and embedded C++ core will be introduced in their respective phases; do not scaffold unrequested implementation code ahead of its phase.)*
+*(Future embedded C++ core (**Q**/**T**) and Python training package will be introduced in Phases 2–5; do not scaffold unrequested implementation code ahead of its phase.)*
 
 ---
 

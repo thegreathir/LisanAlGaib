@@ -12,16 +12,17 @@ Build a frozen, deterministic distributed 11v11 (+ 2 online coaches) reference (
 
 `U (clean upstream) → D (distributed reference) → Q (in-memory text) → T (typed embedded) → Python`
 
-> **Status:** Phase 0 implemented (clean **U** Docker baseline, immutable manifests, 24-agent UDP capture harness, Trace v1 schema, 49-artifact `parity.py` comparator & tamper tests, empty-poll repro, and live **U** diagnostics). Phases 1–5 not yet started.
+> **Status:** **Phase 0 & Phase 1 complete** — clean **U** baseline, immutable manifests, 24-agent UDP capture harness, Trace v1 schema, 49-artifact `parity.py` comparator, and the **frozen deterministic distributed reference (D)** (`10/10` diverse seeds byte-for-byte identical across all 49 artifacts, `8/8` adversarial stress runs, `6/6` fail-closed negative tests, zero client patches; see [`docs/reports/phase1-d-determinism.md`](docs/reports/phase1-d-determinism.md)). Phases 2–5 not yet started.
 
 ## Repository Structure
 
-- [`battlefield/`](battlefield/) — C++20 library, CMake/vcpkg configuration, FP-pinned triplets, and pinned upstream overlay ports.
-- [`docker/u-baseline/`](docker/u-baseline/) — Clean upstream (**U**) multi-stage Docker baseline and isolated 24-agent entrypoint.
-- [`harness/`](harness/) & [`parity.py`](parity.py) — Immutable manifest verifier, UDP boundary proxy, Trace v1 encoder/decoder, Protocol v18 decoder, ULG6 validator, and strict 49-artifact comparator.
-- [`scenarios/`](scenarios/) — Manifest JSON schema, pinned E1 scenario manifests, and server/player/coach overlays.
+- [`battlefield/`](battlefield/) — C++20 library, CMake/vcpkg configuration, FP-pinned triplets, and pinned upstream overlay ports (including reviewed `D-reference` patches `0002`–`0004` on `rcssserver`).
+- [`docker/u-baseline/`](docker/u-baseline/) & [`docker/d-reference/`](docker/d-reference/) — Clean upstream (**U**) and frozen deterministic reference (**D**) multi-stage Docker images and isolated 24-agent entrypoints.
+- [`harness/`](harness/), [`parity.py`](parity.py), [`run-u-docker`](run-u-docker), & [`run-docker`](run-docker) — Immutable manifest verifier, UDP boundary proxy, Trace v1 encoder/decoder, Protocol v18 decoder, ULG6 validator, commit-diagnostic verifier, and strict 49-artifact comparator.
+- [`scenarios/`](scenarios/) — Manifest JSON schema, pinned **U** and **D** E1 scenario manifests, and server/player/coach overlays.
+- [`scripts/`](scripts/) — Reproducibility & verification drivers (`reproduce_empty_poll.sh`, `verify_d_determinism.py`).
 - [`tests/harness/`](tests/harness/) — Unit and comparator tamper tests.
-- [`docs/`](docs/) — Authoritative E1 specification, Trace v1 schema, phase plans, reports, and change-tracking ledgers.
+- [`docs/`](docs/) — Authoritative E1 specification, Trace v1 schema, phase plans, archived verification reports, and change-tracking ledgers.
 - [`AGENTS.md`](AGENTS.md) — Engineering invariants and workflow guide for contributors and AI agents.
 
 ## Pinned Upstreams
@@ -48,3 +49,4 @@ Upstream sources are never forked or silently modified; all changes are tracked 
 - [`docs/phases/README.md`](docs/phases/README.md) — Phase roadmap (Phase 0 through Phase 5) and stop conditions
 - [`docs/TRACE_AND_HARNESS.md`](docs/TRACE_AND_HARNESS.md) — 49-artifact parity contract, `parity.py` interface, Trace v1, and release matrix
 - [`docs/TRACE_V1_SCHEMA.md`](docs/TRACE_V1_SCHEMA.md) — Normative Trace v1 binary format for players and online coaches
+- [`docs/reports/phase1-d-determinism.md`](docs/reports/phase1-d-determinism.md) — Phase 1 deterministic **D** experiment report (10-seed matrix, stress invariance, and negative tests)

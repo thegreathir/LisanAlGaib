@@ -635,6 +635,62 @@ class TestComparatorTamper(unittest.TestCase):
             verify_runtime_environment(self.manifest, build_metadata=meta, repo_root=REPO_ROOT)
         self.assertIn("offense-formation.conf", str(cm.exception))
 
+    def test_d_reference_manifest_valid(self) -> None:
+        d_manifest = load_manifest(REPO_ROOT / "scenarios" / "e1_d_reference.json")
+        self.assertEqual(d_manifest["runtime_kind"], "D")
+        self.assertEqual(d_manifest["profile"], "E1-D-reference-phase1")
+        d_cats = {p["category"] for p in d_manifest["sources"]["patches"] if p["port"] == "rcssserver"}
+        self.assertEqual(d_cats, {"build-only", "D-reference"})
+
+    def test_commit_diag_ignores_polls_and_catches_rng_or_perm_drift(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            art_a, diag_a = _write_synthetic_run(t / "a", self.manifest)
+            art_b, diag_b = _write_synthetic_run(t / "b", self.manifest)
+            dgrams = {aid: 1 for aid in EXPECTED_ROSTER}
+            rec_a = {
+                "round": 0,
+                "cycle": 0,
+                "stopped": 1,
+                "playmode": 0,
+                "rng_before": 111,
+                "rng_after": 222,
+                "polls": 3,
+                "perm": [aid for aid in EXPECTED_ROSTER if not aid.endswith("C")],
+                "dgrams": dgrams,
+            }
+            rec_b = copy.deepcopy(rec_a)
+            rec_b["polls"] = 999  # poll count may differ without breaking parity
+            (diag_a / "commit_diag.jsonl").write_text(json.dumps(rec_a) + "\n", encoding="utf-8")
+            (diag_b / "commit_diag.jsonl").write_text(json.dumps(rec_b) + "\n", encoding="utf-8")
+
+            res_ok = compare_runs(
+                label_a="A",
+                artifacts_a=art_a,
+                diagnostics_a=diag_a,
+                label_b="B",
+                artifacts_b=art_b,
+                diagnostics_b=diag_b,
+                expected_manifest=self.manifest,
+            )
+            self.assertTrue(res_ok["equal"])
+            self.assertTrue(res_ok["commit_diag_comparison"]["equal"])
+
+            # Mutate rng_after checkpoint -> must fail
+            rec_b["rng_after"] = 223
+            (diag_b / "commit_diag.jsonl").write_text(json.dumps(rec_b) + "\n", encoding="utf-8")
+            res_bad = compare_runs(
+                label_a="A",
+                artifacts_a=art_a,
+                diagnostics_a=diag_a,
+                label_b="B",
+                artifacts_b=art_b,
+                diagnostics_b=diag_b,
+                expected_manifest=self.manifest,
+            )
+            self.assertFalse(res_bad["equal"])
+            self.assertFalse(res_bad["commit_diag_comparison"]["equal"])
+
 
 if __name__ == "__main__":
     unittest.main()
