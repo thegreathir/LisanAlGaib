@@ -1,11 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "lisan_al_gaib/battlefield.hpp"
+#include "support/closed_loop.hpp"
 #include "support/diff_reporter.hpp"
 #include "support/snapshot_loader.hpp"
 
-#include <array>
-#include <memory>
 #include <string>
 
 using namespace lisan_al_gaib::agent;
@@ -15,47 +13,6 @@ using namespace lisan_al_gaib::test_support;
 
 namespace {
 
-std::array<HeliosPlayer, kNumPlayers> make_22_players(
-    const std::shared_ptr<const FormationSet>& formations,
-    const std::shared_ptr<const KickTableData>& kick_table_data
-) {
-    return std::array<HeliosPlayer, kNumPlayers>{
-        HeliosPlayer(formations, kick_table_data), HeliosPlayer(formations, kick_table_data),
-        HeliosPlayer(formations, kick_table_data), HeliosPlayer(formations, kick_table_data),
-        HeliosPlayer(formations, kick_table_data), HeliosPlayer(formations, kick_table_data),
-        HeliosPlayer(formations, kick_table_data), HeliosPlayer(formations, kick_table_data),
-        HeliosPlayer(formations, kick_table_data), HeliosPlayer(formations, kick_table_data),
-        HeliosPlayer(formations, kick_table_data), HeliosPlayer(formations, kick_table_data),
-        HeliosPlayer(formations, kick_table_data), HeliosPlayer(formations, kick_table_data),
-        HeliosPlayer(formations, kick_table_data), HeliosPlayer(formations, kick_table_data),
-        HeliosPlayer(formations, kick_table_data), HeliosPlayer(formations, kick_table_data),
-        HeliosPlayer(formations, kick_table_data), HeliosPlayer(formations, kick_table_data),
-        HeliosPlayer(formations, kick_table_data), HeliosPlayer(formations, kick_table_data)
-    };
-}
-
-ActorRoster make_roster(
-    std::array<HeliosPlayer, kNumPlayers>& players,
-    HeliosCoach& lc,
-    HeliosCoach& rc
-) {
-    ActorRoster roster;
-    for (std::size_t i = 0; i < kNumPlayers; ++i) {
-        roster.players[i] = &players[i];
-    }
-    roster.coach_left = &lc;
-    roster.coach_right = &rc;
-    return roster;
-}
-
-std::shared_ptr<const KickTableData> build_kick_table_from_config(const MatchRunnerConfig& cfg) {
-    AgentServerParams sp;
-    AgentPlayerParams pp;
-    sp.apply(cfg.sim_config.server.to_obs_server_param(18));
-    pp.apply(cfg.sim_config.player.to_obs_player_param(18));
-    return KickTableData::create(sp, pp);
-}
-
 MatchResult verify_closed_loop_seed(
     MatchRunner& runner,
     const ActorRoster& roster,
@@ -63,8 +20,7 @@ MatchResult verify_closed_loop_seed(
     const std::string& server_overlay_text,
     std::int64_t seed
 ) {
-    MatchRunnerConfig cfg = MatchRunnerConfig::make_e1_default(seed, server_overlay_text);
-    cfg.sim_config.server.game_log_dir = "/tmp/lisan_private/rcg/";
+    const auto cfg = closed_loop_config(seed, server_overlay_text);
 
     ArtifactSink sink(/*record_streams=*/true, /*record_ulg6=*/true, /*record_commit_diag=*/true);
     const MatchResult res = runner.run(cfg, roster, &sink);
