@@ -393,6 +393,8 @@ def verify_runtime_environment(
     manifest: dict[str, Any],
     build_metadata: dict[str, Any] | None = None,
     repo_root: Path | None = None,
+    *,
+    overlay_root: Path | None = None,
 ) -> dict[str, Any]:
     """Verify effective runtime environment & build artifacts match the immutable manifest."""
     errors: list[str] = []
@@ -418,10 +420,13 @@ def verify_runtime_environment(
     if missing_flags:
         errors.append(f"Missing required CPU flags: {missing_flags}")
 
-    if repo_root is not None:
+    # Manifest paths are immutable. The image stages scenarios under its app root.
+    if overlay_root is None and repo_root is not None:
+        overlay_root = repo_root / "reference"
+    if overlay_root is not None:
         for ov_key in ("server_overlay", "player_overlay", "coach_overlay"):
             ov = manifest["match"][ov_key]
-            ov_path = repo_root / ov["path"]
+            ov_path = overlay_root / ov["path"]
             if not ov_path.is_file():
                 errors.append(f"Missing overlay file: {ov_path}")
             else:
@@ -430,17 +435,17 @@ def verify_runtime_environment(
                     errors.append(
                         f"Overlay {ov['path']} sha256 mismatch: actual={actual_hash}, manifest={ov['sha256']}"
                     )
-        if build_metadata is None:
-            for p in manifest["sources"]["patches"]:
-                p_path = repo_root / p["path"]
-                if not p_path.is_file():
-                    errors.append(f"Missing patch file: {p_path}")
-                else:
-                    actual_hash = sha256_file(p_path)
-                    if actual_hash != p["sha256"]:
-                        errors.append(
-                            f"Patch {p['path']} sha256 mismatch: actual={actual_hash}, manifest={p['sha256']}"
-                        )
+    if repo_root is not None and build_metadata is None:
+        for p in manifest["sources"]["patches"]:
+            p_path = repo_root / p["path"]
+            if not p_path.is_file():
+                errors.append(f"Missing patch file: {p_path}")
+            else:
+                actual_hash = sha256_file(p_path)
+                if actual_hash != p["sha256"]:
+                    errors.append(
+                        f"Patch {p['path']} sha256 mismatch: actual={actual_hash}, manifest={p['sha256']}"
+                    )
 
     if build_metadata is not None:
         if build_metadata.get("vcpkg_triplet") != manifest["toolchain"]["vcpkg_triplet"]:

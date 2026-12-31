@@ -319,9 +319,7 @@ def pack_seed_snapshot(
         if not val_info.get("commit_diag"):
             raise SnapshotError(f"Refusing to freeze seed {seed}: commit_diag.jsonl missing")
 
-    if out_seed_dir.exists():
-        shutil.rmtree(out_seed_dir)
-    out_seed_dir.mkdir(parents=True, exist_ok=True)
+    out_seed_dir.mkdir(parents=True, exist_ok=False)
 
     # 1. Canonical completion_report.json
     clean_report = canonicalize_completion_report(val_info["completion_report"])

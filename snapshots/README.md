@@ -1,102 +1,71 @@
-# Frozen Profile E1 Snapshots (`snapshots/`)
+# Frozen match snapshots
 
-Immutable, byte-verified ground-truth snapshots generated from frozen **Runtime D** (`E1-D-reference-phase1`) for unit-testing and regression-testing the embedded single-process, multithreaded C++20 library (`battlefield/`, `namespace lisan_al_gaib`) across **Phases 2–5** (`D-isolated → Q → T → Python`) without spinning up Docker on every test run.
+[`e1-d-reference-phase1/`](e1-d-reference-phase1/) is the ground truth for the [C++ tests](../battlefield/README.md#testing). It holds ten regulation matches between HELIOS_L and HELIOS_R, each ending at cycle 6000. The [distributed reference](../reference/README.md) played every seed twice using a deterministically patched server and independent HELIOS Base players and coaches.
 
----
+The [index](e1-d-reference-phase1/index.json) lists seeds `0`, `1`, `7`, `42`, `1337`, `2026`, `99999`, `1234567`, `1000000007` and `2147483647`. It records each score, round count, archive size and digest. Stopped cycles can give a match more decision rounds than simulation cycles. For example, [seed 42](e1-d-reference-phase1/seed_42/) ended 4–5 after 7,069 rounds.
 
-## Directory Layout
+## Contents
 
-```text
-snapshots/
-├── README.md                                  # This file
-└── e1-d-reference-phase1/                     # Scoped to frozen profile E1-D-reference-phase1
-    ├── index.json                             # Master registry: profile, manifest SHA-256, all 10 seeds & hashes
-    ├── manifest.json                          # Exact frozen copy of scenarios/e1_d_reference.json
-    ├── build_provenance.json                  # Pinned binary SHA-256s, Docker digest, toolchain & vcpkg packages
-    ├── configs/                               # Frozen read-only match overlays (SHA-256 verified vs manifest.json)
-    │   ├── server_d_e1.conf
-    │   ├── player_d_e1.conf
-    │   └── coach_d_e1.conf
-    └── seed_<N>/                              # 10 seeds: 0, 1, 7, 42, 1337, 2026, 99999, 1234567, 1000000007, 2147483647
-        ├── completion_report.json             # Canonicalized match summary (wall-clock & poll counts stripped)
-        ├── checksums.sha256                   # sha256sum -c for committed files in seed_<N>/
-        ├── artifacts.sha256                   # sha256sum -c for all 49 uncompressed artifacts + commit_diag.jsonl
-        ├── match.rcg.xz                       # Compressed ULG6 game log (~3.2 MB; ~23 MB raw)
-        ├── cmd.tar.xz                         # Compressed 24 Trace v1 .cmd streams: L01..L11, R01..R11, LC, RC
-        ├── obs.tar.xz                         # Compressed 24 Trace v1 .obs streams: L01..L11, R01..R11, LC, RC
-        └── commit_diag.jsonl.xz               # Compressed canonical poll-free round schedule & RNG checkpoints
-```
+The [manifest](e1-d-reference-phase1/manifest.json) is a byte-for-byte copy of the [reference scenario](../reference/scenarios/e1_d_reference.json). It identifies the image, source revisions, patches, formation hashes and match settings. [configs/](e1-d-reference-phase1/configs/) holds the three overlays. [build_provenance.json](e1-d-reference-phase1/build_provenance.json) records the binaries, toolchain and dependencies.
 
-### What Is Included and Why
+Each `seed_<N>/` directory contains the following files.
 
-- **Inputs (`manifest.json` + `configs/` + `build_provenance.json`):** Pin the exact upstream commits, reviewed `D-reference` patches (`0002`–`0004`), FP/compiler settings, team/roster rules, overlay configs, and cryptographic SHA-256 hashes of all 13 `formations-dt/*.conf` files (never duplicating `formations-dt` files in the repo).
-- **`match.rcg.xz` (game log):** Uncompressed ULG6 game log bytes verifying exact server physics, referee rules, heteroplayer types, scores, and original ULG6 logger serialization across all 6,000 cycles.
-- **`cmd.tar.xz` (24 Trace v1 `.cmd` streams):** S-expression-free binary typed streams of every command submitted by `L01..L11`, `R01..R11`, `LC`, and `RC`.
-- **`obs.tar.xz` (24 Trace v1 `.obs` streams):** S-expression-free binary typed streams of every observation delivered to `L01..L11`, `R01..R11`, `LC`, and `RC` — required by Profile E1's 49-artifact contract and essential in Phase 4 (**T**) for testing wire-rounding fidelity and isolated HELIOS agent (`obs → cmd`) unit tests.
-- **`commit_diag.jsonl.xz` (schedule & RNG checkpoints):** Poll-independent per-round `(round, cycle, stopped, playmode, rng_before, rng_after, perm, dgrams)` stream enabling exact-round localization of any embedded scheduler or RNG mismatch.
-- **Excluded:** `raw_udp.bin` is excluded (~1.85 GB raw / ~300 MB compressed across 10 seeds, host-timestamped, unused by final Runtime **T**); regenerate any seed's raw UDP capture on demand in ~40 s with `./run-docker` during Phase 3 (**Q**) debugging.
+| File | Contents |
+| --- | --- |
+| `match.rcg.xz` | Original uncompressed ULG6 game log, stored with xz compression |
+| `obs.tar.xz` | 24 [Trace v1](../docs/TRACE_V1_SCHEMA.md) observation streams, one per player and online coach |
+| `cmd.tar.xz` | 24 corresponding command streams |
+| `commit_diag.jsonl.xz` | Per-round cycle, stoppage, play mode, player permutation, RNG checkpoints and datagram counts |
+| `completion_report.json` | Match summary including effective seeds, roster, exit status and validation results |
+| `artifacts.sha256` | Hashes of all 49 uncompressed match files plus the canonical round diagnostic |
+| `checksums.sha256` | Hashes of the other six files as stored on disk |
 
----
+The 49 required files are `match.rcg` and one `.obs` and `.cmd` pair for each of `L01`–`L11`, `R01`–`R11`, `LC` and `RC`. All bytes and event order are significant. The freezer removes poll counts from round diagnostics, elapsed time and total polls from the summary, and transient load addresses from build metadata. It preserves the match files exactly. Raw timestamped UDP captures stay in the live run diagnostics.
 
-## Using Snapshots in Unit Tests
+## Verify the archives
 
-### 1. Compare an Embedded Candidate Runner (`parity.py`)
+Run these commands from the repository root. Check every stored seed file with GNU coreutils, then decompress and validate one complete match with Python.
 
 ```sh
-python3 parity.py \
-  --reference-snapshot snapshots/e1-d-reference-phase1 \
-  --embedded ./run-embedded \
-  --seed 42 \
-  --out results/embedded_seed42
+set -e
+profile=snapshots/e1-d-reference-phase1
+for seed in "$profile"/seed_*; do
+  (cd "$seed" && sha256sum --quiet -c checksums.sha256)
+done
+python3 reference/parity.py --reference-snapshot "$profile" --seed 42
 ```
 
-Validate a single frozen snapshot seed standalone:
+For a deep check of the entire profile, including the index and all extracted artifacts, run the following command.
 
 ```sh
-python3 parity.py \
-  --reference-snapshot snapshots/e1-d-reference-phase1 \
-  --seed 42
-```
-
-### 2. Python / CTest Lazy Component Extraction (`harness.snapshots`)
-
-Unit tests can extract only the components they need (`"rcg"`, `"cmd"`, `"obs"`, `"commit_diag"`) with fail-closed SHA-256 verification:
-
-```python
+PYTHONPATH=reference python3 - <<'PY'
 from pathlib import Path
-from harness.snapshots import extract_snapshot_seed
+from harness.snapshots import verify_snapshot_profile
 
-# Fast physics / RNG-only test (~3.5 MB compressed, <0.2s extract)
-artifacts_dir, diagnostics_dir = extract_snapshot_seed(
-    Path("snapshots/e1-d-reference-phase1"),
-    seed=42,
-    dest_root=Path("/tmp/test_seed42"),
-    components=("rcg", "commit_diag"),
-)
+print(verify_snapshot_profile(Path("snapshots/e1-d-reference-phase1"), deep=True))
+PY
 ```
 
-For C++ tests in `battlefield/tests/` (Phases 2–5), CTest fixtures can invoke a short Python extraction step into `${CMAKE_CURRENT_BINARY_DIR}/test_scratch/seed_42` (or decompress individual `.xz` files via `liblzma`) and compare raw `match.rcg`, `*.obs`, `*.cmd`, and `commit_diag.jsonl` bytes directly.
-
-### 3. On-Disk Integrity Check
+To inspect the game log with an external viewer, extract it outside the profile.
 
 ```sh
-for d in snapshots/e1-d-reference-phase1/seed_*; do
-  (cd "$d" && sha256sum -c checksums.sha256)
+work=$(mktemp -d)
+xz -dc snapshots/e1-d-reference-phase1/seed_42/match.rcg.xz > "$work/match.rcg"
+```
+
+The [Python loader](../reference/harness/snapshots.py) also supports partial extraction with `extract_snapshot_seed` and the component names `rcg`, `obs`, `cmd` and `commit_diag`.
+
+## Compare a rebuild
+
+Use the [reference workflow](../reference/README.md#reproduce-the-frozen-matches) to produce and verify a fresh candidate under `$work/frozen`. For a rebuild with a different image ID, compare the uncompressed outputs independently of profile metadata.
+
+```sh
+set -e
+for seed in snapshots/e1-d-reference-phase1/seed_*; do
+  cmp "$seed/artifacts.sha256" "$work/frozen/${seed##*/}/artifacts.sha256"
 done
 ```
 
----
+The checksum comparison assumes both profiles passed deep verification. For a different hash, extract both versions and inspect the first differing bytes and corresponding event. Keep the run diagnostics for diagnosis.
 
-## Immutability & Regeneration Policy
-
-Snapshots under `snapshots/e1-d-reference-phase1/` are **frozen** — never mutate them to clear a test failure. If Runtime **D** intentionally changes, issue a new profile revision under `snapshots/<new-profile>/` and repeat full `D1 == D2` verification.
-
-To regenerate or verify from scratch against the frozen Docker image:
-
-```sh
-python3 scripts/freeze_snapshots.py \
-  --run-docker \
-  --manifest scenarios/e1_d_reference.json \
-  --out /tmp/refrozen_check \
-  --jobs 5
-```
+**Never overwrite a frozen profile to clear a failing test.** An intentional [upstream change](../reference/README.md#update-upstream-versions) gets its own manifest, independent repeatability check and new profile directory. Review the differences before switching test expectations.

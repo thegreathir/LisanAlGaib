@@ -1,31 +1,10 @@
 #!/usr/bin/env python3
-"""LisanAlGaib Profile E1 Parity Runner & Strict 49-Artifact Comparator.
+"""Compare reference matches, validate frozen snapshots, or run an external candidate.
 
-Usage (cross-runtime parity):
-    python3 parity.py \
-      --reference ./run-docker \
-      --embedded ./run-embedded \
-      --seed 42 \
-      --out results/seed42
-
-Usage (reference self-comparison, e.g. Phase 0 U diagnostics or Phase 1 D1==D2):
-    python3 parity.py \
-      --reference ./run-u-docker \
-      --manifest scenarios/e1_u_baseline_arm64.json \
-      --seed 42 \
-      --out results/u_seed42
-
-Usage (compare embedded runtime against frozen D snapshot without Docker):
-    python3 parity.py \
-      --reference-snapshot snapshots/e1-d-reference-phase1 \
-      --embedded ./run-embedded \
-      --seed 42 \
-      --out results/q_seed42
-
-Usage (compare two existing run directories):
-    python3 parity.py \
-      --compare-dirs results/runA results/runB \
-      --manifest scenarios/e1_u_baseline_arm64.json
+From the repository root:
+    python3 reference/parity.py --reference reference/run-docker --seed 42 --out results/seed42
+    python3 reference/parity.py --reference-snapshot snapshots/e1-d-reference-phase1 --seed 42
+    python3 reference/parity.py --compare-dirs results/seed42/runs/ref1 results/seed42/runs/ref2
 """
 
 from __future__ import annotations
@@ -46,6 +25,9 @@ from harness.comparator import MANDATORY_ARTIFACTS, ValidationError, compare_run
 from harness.manifest import ManifestError, load_manifest, manifest_sha256
 from harness.snapshots import ALL_COMPONENTS, SnapshotError, extract_snapshot_seed, verify_snapshot_seed
 
+REFERENCE_ROOT = Path(__file__).resolve().parent
+DEFAULT_MANIFEST = REFERENCE_ROOT / "scenarios" / "e1_d_reference.json"
+DEFAULT_RUNNER = REFERENCE_ROOT / "run-docker"
 MAX_SEED = 2_147_483_647
 
 
@@ -204,12 +186,12 @@ def _print_comparison_summary(res: dict[str, Any]) -> None:
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="LisanAlGaib Profile E1 strict 49-artifact parity runner & comparator")
-    p.add_argument("--reference", help="Executable runner for reference runtime (e.g. ./run-u-docker or ./run-docker)")
+    p.add_argument("--reference", help="Executable runner for reference runtime (e.g. reference/run-docker)")
     p.add_argument(
         "--reference-snapshot",
         help="Frozen snapshot profile directory (e.g. snapshots/e1-d-reference-phase1) used as reference",
     )
-    p.add_argument("--embedded", help="Executable runner for candidate embedded runtime (e.g. ./run-embedded)")
+    p.add_argument("--embedded", help="Path to a user-supplied candidate runner")
     p.add_argument(
         "--compare-dirs",
         nargs=2,
@@ -223,7 +205,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         help=(
             "Path to immutable scenario manifest JSON for reference runtime "
             "(defaults to <reference-snapshot>/manifest.json when --reference-snapshot is used, "
-            "otherwise scenarios/e1_u_baseline.json)"
+            "otherwise reference/scenarios/e1_d_reference.json)"
         ),
     )
     p.add_argument(
@@ -260,7 +242,7 @@ def main(argv: list[str] | None = None) -> int:
             manifest_path = Path(args.manifest).resolve() if args.manifest else default_manifest_path
         else:
             snapshot_dir = None
-            manifest_path = Path(args.manifest or "scenarios/e1_u_baseline.json").resolve()
+            manifest_path = Path(args.manifest or DEFAULT_MANIFEST).resolve()
         manifest = load_manifest(manifest_path)
         embedded_manifest_path = (
             Path(args.embedded_manifest).resolve() if args.embedded_manifest else manifest_path
