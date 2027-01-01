@@ -4,7 +4,7 @@
 
 ## Build
 
-Run these commands from `battlefield/`. The [development container](../.devcontainer/Dockerfile) supplies the Linux toolchain. For the x86-64 E1 presets, use a C++20 compiler, CMake 3.25 or newer for preset schema 6, Ninja, ccache and a bootstrapped vcpkg checkout with `VCPKG_ROOT` set. The first configure installs dependencies through the overlay ports.
+Run these commands from `battlefield/`. The [development container](../.devcontainer/Dockerfile) supplies the Linux toolchain. For the Linux x86-64 and ARM64 E1 presets, use a C++20 compiler, CMake 3.25 or newer for preset schema 6, Ninja, ccache and a bootstrapped vcpkg checkout with `VCPKG_ROOT` set. The first configure installs dependencies through the overlay ports.
 
 ```sh
 cmake --preset e1
@@ -16,8 +16,8 @@ The E1 triplet and CMake flags disable fast math and floating-point contraction.
 | Preset | Build |
 | --- | --- |
 | `e1`, `e1-arm64` | Static runtime with pinned floating-point flags for the selected architecture |
-| `e1-test` | x86-64 E1 runtime, ULG6 and Catch2 snapshot tests |
-| `e1-bench` | x86-64 E1 Release runtime, snapshot tests and a standalone Catch2 benchmark |
+| `e1-test`, `e1-arm64-test` | E1 runtime, ULG6 and Catch2 snapshot tests |
+| `e1-bench`, `e1-arm64-bench` | E1 Release runtime, snapshot tests and a standalone Catch2 benchmark |
 | `default`, `dynamic`, `default-test` | Standard x86-64 vcpkg builds with static, dynamic or test dependencies |
 | `legacy-ports-check` | Optional upstream library link check, run as `./build-legacy-ports/verify_ports_link` after building |
 
@@ -45,6 +45,8 @@ cmake --build --preset e1-test
 ctest --preset e1-test
 ```
 
+On Linux ARM64, use `e1-arm64` for the runtime and `e1-arm64-test` for all three test commands. Both architectures check the same frozen bytes.
+
 CTest discovers the Catch2 cases. Use `ctest --preset e1-test -N` to list them or `ctest --preset e1-test -R 'Closed-loop.*seed_0'` for one complete match. The C++ fixture reads [frozen snapshots](../snapshots/README.md) with liblzma, a tar reader, SHA-256 checks and nlohmann-json. It requires neither Python nor a running server.
 
 | Tests | What they check |
@@ -67,6 +69,16 @@ cmake --build --preset e1-bench &&
 ctest --preset e1-bench -j 8 &&
 LC_ALL=C LANG=C TZ=UTC taskset -c 2 ./build-e1-bench/tests/battlefield_benchmarks \
     --benchmark-samples 3 2>build-e1-bench/timings.csv
+```
+
+On ARM64, use `e1-arm64-bench` and its matching build directory. CPU 4 is a performance core on the M1 used here. Check `lscpu -e=cpu,core,maxmhz` on other hosts. Use a single CTest job on memory-constrained hosts.
+
+```sh
+cmake --preset e1-arm64-bench &&
+cmake --build --preset e1-arm64-bench -j 2 &&
+ctest --preset e1-arm64-bench -j 1 --no-tests=error &&
+LC_ALL=C LANG=C TZ=UTC taskset -c 4 ./build-e1-arm64-bench/tests/battlefield_benchmarks \
+    --benchmark-samples 3 2>build-e1-arm64-bench/timings.csv
 ```
 
 The executable runs both cases by default. Pass `'[throughput]'` or `'[profile]'` to select one. The throughput case defaults to three samples per frozen seed and Catch2 runs additional calibration matches. Each sample includes reset, registration and the complete headless match with 22 live players and both online coaches. Formation loading, kick-table construction and result checks happen outside the timer. The profile case runs one additional match per seed with timers around actor callbacks. Every match must reproduce the indexed score, cycle and round count.

@@ -95,6 +95,24 @@
         "BATTLEFIELD_BUILD_TESTS": "OFF",
         "BATTLEFIELD_BUILD_LEGACY_PORT_TEST": "ON"
       }
+    },
+    {
+      "name": "e1-arm64-test",
+      "displayName": "Linux arm64 Profile E1 (Release, FP-pinned + Catch2 tests)",
+      "inherits": "e1-test",
+      "binaryDir": "${sourceDir}/build-e1-arm64-test",
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "arm64-linux-e1"
+      }
+    },
+    {
+      "name": "e1-arm64-bench",
+      "displayName": "Linux arm64 Profile E1 (Release, FP-pinned + Catch2 benchmarks)",
+      "inherits": "e1-bench",
+      "binaryDir": "${sourceDir}/build-e1-arm64-bench",
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "arm64-linux-e1"
+      }
     }
   ],
   "buildPresets": [
@@ -129,6 +147,14 @@
     {
       "name": "legacy-ports-check",
       "configurePreset": "legacy-ports-check"
+    },
+    {
+      "name": "e1-arm64-test",
+      "configurePreset": "e1-arm64-test"
+    },
+    {
+      "name": "e1-arm64-bench",
+      "configurePreset": "e1-arm64-bench"
     }
   ],
   "testPresets": [
@@ -160,6 +186,16 @@
       "name": "e1-bench",
       "inherits": "e1-test",
       "configurePreset": "e1-bench"
+    },
+    {
+      "name": "e1-arm64-test",
+      "inherits": "e1-test",
+      "configurePreset": "e1-arm64-test"
+    },
+    {
+      "name": "e1-arm64-bench",
+      "inherits": "e1-test",
+      "configurePreset": "e1-arm64-bench"
     }
   ]
 }
