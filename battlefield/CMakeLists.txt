@@ -245,6 +245,7 @@ endif()
 add_library(battlefield_runner STATIC
     src/runner/artifact_sink.cpp
     src/runner/match_runner.cpp
+    src/runner/match_session.cpp
 )
 add_library(lisan_al_gaib::runner ALIAS battlefield_runner)
 

@@ -39,3 +39,9 @@ Each [HeliosPlayer](../battlefield/src/agent/player/helios_player.cpp) owns a [P
 - The frozen player’s static link omitted the default intercept evaluator registrar. The [embedded factory](../battlefield/src/agent/player/basic_actions/intercept_evaluator.cpp) preserves the fallback to the first self-intercept result.
 - The reference verifies the 13 formation files against the manifest. The [embedded loader](../battlefield/src/agent/common/formation_set.cpp) checks parsing and goalie consistency and rejects a disk `kick-table`. Build the shared kick data in memory for the active parameters.
 - The reference uses isolated home directories, explicit overlays and built-in pitch landmarks. Keep configuration, player types and protocol history private. Review upstream changes to parameter singletons and pointer ordering alongside the [patch ledger](PATCH_LEDGER.md).
+
+## Resumable runner
+
+| ID | State | Ownership and reset |
+| --- | --- | --- |
+| S-05 | Registration, per-agent command indices, phase ordinals, immediate commands, think flags and round buffers | Each `MatchSession` owns one callback context. It resets cursors, queues, actors and capture before registration, primes the first think and drains shutdown once. The legacy runner retains its engine and detaches callbacks before the context expires. Resumption tests compare every stream and diagnostic after interleaving and thread migration. |

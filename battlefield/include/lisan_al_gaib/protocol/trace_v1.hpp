@@ -41,6 +41,11 @@ struct CmdStream {
     std::optional<AgentId> expected_agent = std::nullopt
 );
 
+// Incremental writers validate the same envelopes as whole-stream encoding.
+// Pass the zero-based position expected in this agent's stream.
+void append_record(std::vector<std::byte>& out, AgentRole role, std::uint64_t index, const ObsEvent&);
+void append_record(std::vector<std::byte>& out, AgentRole role, std::uint64_t index, const CmdEvent&);
+
 [[nodiscard]] std::vector<std::byte> encode_obs_stream(const ObsStream& stream);
 [[nodiscard]] std::vector<std::byte> encode_cmd_stream(const CmdStream& stream);
 

@@ -14,6 +14,7 @@
 #include "lisan_al_gaib/protocol/validator.hpp"
 #include "lisan_al_gaib/runner/artifact_sink.hpp"
 #include "lisan_al_gaib/runner/match_runner.hpp"
+#include "lisan_al_gaib/runner/match_session.hpp"
 #include "lisan_al_gaib/sim/config.hpp"
 #include "lisan_al_gaib/sim/entities.hpp"
 #include "lisan_al_gaib/sim/hetero_player.hpp"

@@ -45,6 +45,7 @@ add_executable(battlefield_tests
     layer3_agent_snapshot/test_coach_open_loop_snapshot.cpp
     layer3_agent_snapshot/test_player_open_loop_snapshot.cpp
     layer4_closed_loop/test_closed_loop_snapshot.cpp
+    layer4_closed_loop/test_match_session.cpp
 )
 
 target_link_libraries(battlefield_tests
@@ -66,3 +67,10 @@ if(BATTLEFIELD_BUILD_BENCHMARKS)
     target_link_libraries(battlefield_benchmarks PRIVATE battlefield_test_support Catch2::Catch2)
     target_compile_options(battlefield_benchmarks PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+# The full schedule matrix runs many regulation matches. Invoke separately.
+add_executable(battlefield_parity
+    layer4_closed_loop/session_parity.cpp
+)
+target_link_libraries(battlefield_parity PRIVATE battlefield_test_support Catch2::Catch2WithMain)
+target_compile_options(battlefield_parity PRIVATE -Wall -Wextra -Wpedantic)

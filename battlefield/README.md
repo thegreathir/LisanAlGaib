@@ -37,6 +37,22 @@ The [closed-loop test](tests/layer4_closed_loop/test_closed_loop_snapshot.cpp) i
 
 The simulator implements the reference server behavior in C++. The runtime links `librcsc::rcsc` for utilities such as geometry and formation parsing. It loads 13 formation files installed by the HELIOS Base port. Modified copies of librcsc world-model and HELIOS player code live under [world/](src/agent/world/) and [player/](src/agent/player/). The [coach implementation](src/agent/coach/) adapts HELIOS coaching behavior. The standalone server and HELIOS executables run in the [distributed reference](../reference/README.md).
 
+## Resuming a match
+
+`runner::MatchSession session(config)` creates independent HELIOS players and coaches. Pass `(config, roster, sink)` to use exclusively borrowed actors and an optional recorder. Keep them alive for the session. The borrowed constructor honors `config.reset_actors`. Creating owned actors and explicitly resetting a session always initializes the actors.
+
+```cpp
+using namespace lisan_al_gaib::runner;
+MatchSession session(MatchRunnerConfig::make_e1_default(42));
+session.step();
+session.advance(31);
+while (!session.finished()) session.advance(32);
+const MatchResult result = session.result();
+session.reset(7);
+```
+
+Construction and reset prepare the first decision without committing it. Each step commits one synchronized round, including stopped time, then prepares the next decision or closes the match. `decision_round()` counts commits. Advancing zero rounds or an already finished session does nothing. An early `result()` throws. After an actor or simulation exception, reset before advancing again. Hand off between threads only after the previous call returns.
+
 ## Testing
 
 ```sh
