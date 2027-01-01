@@ -1,8 +1,10 @@
-# E1 Single-Core Benchmark
+# E1 Benchmarks
+
+## Intel Core i9-14900K single-core baseline (2026-12-31)
 
 Measured closed-loop rollout throughput of the HELIOS agents on the frozen E1 seeds. Raw data: [e1-bench-2026-12-31.csv](assets/e1-bench-2026-12-31.csv).
 
-## Environment
+### Environment
 
 | Item | Value |
 |---|---|
@@ -17,7 +19,7 @@ Measured closed-loop rollout throughput of the HELIOS agents on the frozen E1 se
 
 Host scheduling and frequency scaling can affect the measurements (the CPU scaling governor reported about 69% of maximum MHz at the time of the check).
 
-## Method
+### Method
 
 - 10 frozen seeds, 3 measured complete matches each: 30 matches, 180,000 cycles, 208,557 decision rounds.
 - Each match has 22 live players and 2 live coaches, with no recorded decisions and no shortened matches.
@@ -26,7 +28,7 @@ Host scheduling and frequency scaling can affect the measurements (the CPU scali
 - The agent breakdown comes from 10 separate instrumented matches, so profiling overhead does not affect the throughput numbers. Total profiled time was within 0.7% of the uninstrumented total (ratio 1.007).
 - Before benchmarking, the optimized `e1-test` suite passed all 27 checks (490 match files byte for byte and 10 round diagnostics). The 35 Python reference tests also passed.
 
-## Per-seed results
+### Per-seed results
 
 | Seed | Score | Decision rounds | Run 1 (s) | Run 2 (s) | Run 3 (s) | Mean (s) | Rounds/s |
 |---|---|---|---|---|---|---|---|
@@ -41,7 +43,7 @@ Host scheduling and frequency scaling can affect the measurements (the CPU scali
 | 1000000007 | 4–5 | 7,039 | 17.697 | 17.699 | 17.699 | 17.698 | 397.7 |
 | 2147483647 | 1–3 | 6,939 | 17.770 | 17.777 | 17.778 | 17.775 | 390.4 |
 
-## Aggregate (30 matches)
+### Aggregate (30 matches)
 
 | Metric | Value |
 |---|---|
@@ -57,7 +59,7 @@ Host scheduling and frequency scaling can affect the measurements (the CPU scali
 | Real-time multiplier (600 s / match time) | 33.9x |
 | Decision rounds per day | 33.9 million |
 
-## Time breakdown (instrumented matches)
+### Time breakdown (instrumented matches)
 
 | Component | Share | Seconds per match | ms per round |
 |---|---|---|---|
@@ -67,7 +69,7 @@ Host scheduling and frequency scaling can affect the measurements (the CPU scali
 
 Player decision-making dominates. Optimizing the players would pay off far more than optimizing the simulator.
 
-## Estimated collection time
+### Estimated collection time
 
 One environment step is one decision round, so a step covers all 22 players at once. Each step holds 22 player transitions, which is 8,631 player transitions per second (4,316 per second counting 11 players).
 
@@ -77,8 +79,51 @@ One environment step is one decision round, so a step covers all 22 players at o
 | 10 million | 25,488 | 7.08 hours |
 | 100 million | 254,885 | 70.8 hours (2.95 days) |
 
-## Limitations
+### Limitations
 
 - This is the current HELIOS rollout baseline on one core. Multicore scaling is not assumed.
 - Neural-network inference, Python bindings, reward calculation, replay buffers and gradient updates were not measured.
 - Results come from a single host and a single session.
+
+## Apple M1 measurement setup
+
+The Linux ARM64 host has four Firestorm performance cores, four Icestorm efficiency cores and 7.3 GiB RAM. It runs Ubuntu 24.04.3 in a development container on Asahi Linux 6.19.14-400.asahi.fc42.aarch64+16k. The [ARM64 commands](../battlefield/README.md#single-core-benchmark) use GCC 13.3.0, Catch2 3.16.0, Release `-O3 -DNDEBUG -fno-fast-math -ffp-contract=off`, round-to-nearest, C locale and UTC. Single-core runs use CPU 4, a performance core, with the schedutil governor.
+
+The single-core workload and profiling method match the Intel run. Each seed contributes three accepted Catch2 samples and one separate instrumented match. Each match includes reset and registration, and checks cycle, score and round count outside the timer. These are separate hosts, so use the M1 baseline to measure changes on this machine.
+
+The first ARM build diverged at seed 0, cycle 0/99, command 304 for L02. Sequencing the localization draws in the reference order restored exact parity before measurement. All 28 native tests passed, including the 490 files and ten canonical round diagnostics. All 35 Python reference tests passed.
+
+## M1 single-core results before the refactor (2027-01-01)
+
+Revision `d975709` · [Raw samples and profiles](assets/e1-arm64-before-2027-01-01.csv)
+
+| Seed | Score | Rounds | Run 1 (s) | Run 2 (s) | Run 3 (s) | Mean (s) | Rounds/s |
+|---|---|---|---|---|---|---|---|
+| 0 | 3–1 | 6,849 | 22.541 | 22.556 | 22.507 | 22.535 | 303.93 |
+| 1 | 5–4 | 6,919 | 22.343 | 22.366 | 22.368 | 22.359 | 309.45 |
+| 7 | 2–5 | 6,999 | 23.160 | 23.326 | 23.107 | 23.198 | 301.71 |
+| 42 | 4–5 | 7,069 | 23.492 | 23.530 | 23.488 | 23.503 | 300.77 |
+| 1337 | 5–3 | 7,078 | 24.072 | 24.135 | 24.097 | 24.102 | 293.67 |
+| 2026 | 4–4 | 6,989 | 23.033 | 23.028 | 23.025 | 23.029 | 303.49 |
+| 99999 | 1–1 | 6,869 | 22.940 | 22.908 | 23.031 | 22.960 | 299.18 |
+| 1234567 | 2–1 | 6,769 | 22.687 | 22.704 | 22.665 | 22.685 | 298.39 |
+| 1000000007 | 4–5 | 7,039 | 22.922 | 22.917 | 22.927 | 22.922 | 307.08 |
+| 2147483647 | 1–3 | 6,939 | 23.045 | 23.025 | 23.024 | 23.031 | 301.29 |
+
+The 30 matches completed 208,557 decision rounds in 690.969 seconds, averaging **301.83 rounds/s** and **156.30 matches/hour**. That is 260.50 simulation cycles/s and 3.313 ms per decision round.
+
+| Match duration | Seconds |
+|---|---:|
+| Mean | 23.032 |
+| Median | 23.024 |
+| Sample standard deviation | 0.482 |
+| Minimum | 22.343 |
+| Maximum | 24.135 |
+
+| Instrumented component | Share | Seconds/match | ms/round |
+|---|---:|---:|---:|
+| Players | 89.95% | 20.818 | 2.995 |
+| Coaches | 0.74% | 0.172 | 0.025 |
+| Simulation and runner | 9.31% | 2.155 | 0.310 |
+
+At this measured rate, one million decision rounds would take 55.2 minutes, ten million would take 9.20 hours and 100 million would take 3.83 days. These estimates exclude policy inference and training.
