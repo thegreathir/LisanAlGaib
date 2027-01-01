@@ -99,7 +99,6 @@ add_library(battlefield_agent STATIC
     src/agent/world/view_grid_map.cpp
     src/agent/world/visual_sensor.cpp
     src/agent/world/world_model.cpp
-    src/agent/world/world_state.cpp
     src/agent/player/basic_actions/basic_actions.cpp
     src/agent/player/basic_actions/bhv_before_kick_off.cpp
     src/agent/player/basic_actions/bhv_emergency.cpp
