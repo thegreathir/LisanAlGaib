@@ -141,3 +141,28 @@ Catch2 prints its summary to stdout. On a successful run stderr contains comma-s
 The [reference server patch](ports/rcssserver/patches/0004-deterministic-startup-and-sync-round.patch) aborts when a player is disabled before normal shutdown. None of the ten frozen matches contains a dismissal. The [card tests](tests/layer1_unit/test_dismissals.cpp) cover this behavior separately using the pinned upstream [card announcements](https://github.com/rcsoccersim/rcssserver/blob/ce870013f2c6b31b9e93774abb2822c2f346c287/src/stadium.cpp#L1228-L1276) and [player discard behavior](https://github.com/rcsoccersim/rcssserver/blob/ce870013f2c6b31b9e93774abb2822c2f346c287/src/player.cpp#L460-L509).
 
 A second yellow is announced before red. A dismissed player hears the announcements, releases any held ball and stops acting immediately. The engine preserves the original identity and trace slot through match reset, even if a type change clears visible card bits. Later rounds shuffle only active players and retain both coaches. Unexpected disconnects fail the match.
+
+## Parallel benchmark
+
+Use the Release benchmark preset and finish correctness checks first. Each invocation measures 40 independent matches, four copies of all ten seeds. It prints one CSV row after checking all final scores, cycles and round counts. The timer includes resets and registration and excludes worker creation, asset loading, output checks and the separate empty-task calibration. Use a fresh process per case for independent peak RSS.
+
+The following reproduces the M1 CPU selection. Adjust the CPU masks for other hosts.
+
+```sh
+set -eu
+export LC_ALL=C LANG=C TZ=UTC
+exe=./build-e1-arm64-bench/tests/battlefield_parallel_benchmarks
+for w in 8 4 2 1 12 16 20 24 32; do
+  case "$w" in
+    1) cpus=4 ;;
+    2) cpus=4,5 ;;
+    4) cpus=4-7 ;;
+    *) cpus=0-7 ;;
+  esac
+  for chunk in complete 1 8 32 128; do
+    taskset -c "$cpus" "$exe" "$w" "$chunk"
+  done
+done
+```
+
+The columns are `workers,chunk,matches,rounds,batches,reset_ns,elapsed_ns,peak_rss_kib,empty_batch_ns`. Elapsed time includes reset time. The last column is the mean wall time of 1,000 empty 40-task batches after one warm-up batch. The full workloads also include variations in actor cost and time spent waiting for slower matches.

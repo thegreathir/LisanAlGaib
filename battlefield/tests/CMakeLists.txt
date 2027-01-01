@@ -67,6 +67,9 @@ if(BATTLEFIELD_BUILD_BENCHMARKS)
     add_executable(battlefield_benchmarks benchmark_matches.cpp)
     target_link_libraries(battlefield_benchmarks PRIVATE battlefield_test_support Catch2::Catch2)
     target_compile_options(battlefield_benchmarks PRIVATE -Wall -Wextra -Wpedantic)
+    add_executable(battlefield_parallel_benchmarks benchmark_parallel_matches.cpp)
+    target_link_libraries(battlefield_parallel_benchmarks PRIVATE battlefield_test_support Boost::asio Threads::Threads)
+    target_compile_options(battlefield_parallel_benchmarks PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 # The full schedule matrix runs many regulation matches. Invoke separately.
