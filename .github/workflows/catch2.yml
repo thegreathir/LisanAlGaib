@@ -1,0 +1,49 @@
+name: C++ Catch2
+
+on:
+  push:
+    paths:
+      - 'battlefield/**'
+      - 'snapshots/e1-d-reference-phase1/**'
+      - '.github/workflows/catch2.yml'
+  pull_request:
+    paths:
+      - 'battlefield/**'
+      - 'snapshots/e1-d-reference-phase1/**'
+      - '.github/workflows/catch2.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catch2:
+    name: E1 tests and snapshots (Ubuntu 24.04 x64, GCC 13)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: battlefield
+    env:
+      CC: gcc-13
+      CXX: g++-13
+      VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+      VCPKG_DISABLE_METRICS: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++-13 ninja-build ccache patchelf
+
+      - name: Bootstrap vcpkg at the project baseline
+        run: |
+          baseline=$(jq -er '."default-registry".baseline' vcpkg-configuration.json)
+          git init "$VCPKG_ROOT"
+          git -C "$VCPKG_ROOT" fetch --depth 1 https://github.com/microsoft/vcpkg.git "$baseline"
+          git -C "$VCPKG_ROOT" checkout --detach FETCH_HEAD
+          "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+
+      - run: cmake --preset e1-test
+      - run: cmake --build --preset e1-test
+      - run: ctest --preset e1-test --no-tests=error
