@@ -127,3 +127,42 @@ The 30 matches completed 208,557 decision rounds in 690.969 seconds, averaging *
 | Simulation and runner | 9.31% | 2.155 | 0.310 |
 
 At this measured rate, one million decision rounds would take 55.2 minutes, ten million would take 9.20 hours and 100 million would take 3.83 days. These estimates exclude policy inference and training.
+
+## M1 single-core results after the refactor (2027-01-01)
+
+Revision `5ae2a18` · [Raw samples and profiles](assets/e1-arm64-after-2027-01-01.csv)
+
+`MatchRunner::run` now averages **313.65 rounds/s** and **162.42 matches/hour**. Throughput changed by **+3.91%** from the M1 baseline of 301.83 rounds/s. This comparison includes the memory changes. The embedded players now omit an unused archive of full world states and share immutable kick paths, so the difference cannot be attributed solely to the new session API.
+
+| Seed | Score | Rounds | Run 1 (s) | Run 2 (s) | Run 3 (s) | Mean (s) | Rounds/s |
+|---|---|---|---|---|---|---|---|
+| 0 | 3–1 | 6,849 | 21.800 | 21.815 | 21.800 | 21.805 | 314.11 |
+| 1 | 5–4 | 6,919 | 21.601 | 21.733 | 21.600 | 21.645 | 319.67 |
+| 7 | 2–5 | 6,999 | 22.370 | 22.371 | 22.375 | 22.372 | 312.85 |
+| 42 | 4–5 | 7,069 | 22.424 | 22.436 | 22.438 | 22.433 | 315.12 |
+| 1337 | 5–3 | 7,078 | 23.005 | 22.991 | 22.990 | 22.995 | 307.80 |
+| 2026 | 4–4 | 6,989 | 21.883 | 21.881 | 21.930 | 21.898 | 319.16 |
+| 99999 | 1–1 | 6,869 | 22.132 | 22.136 | 22.193 | 22.153 | 310.06 |
+| 1234567 | 2–1 | 6,769 | 21.920 | 21.909 | 21.924 | 21.918 | 308.84 |
+| 1000000007 | 4–5 | 7,039 | 22.187 | 22.185 | 22.202 | 22.191 | 317.20 |
+| 2147483647 | 1–3 | 6,939 | 22.245 | 22.218 | 22.245 | 22.236 | 312.06 |
+
+The 30 measured matches took 664.937 s in total for 208,557 decision rounds and 180,000 cycles. Mean duration was 22.165 s, median 22.186 s and sample standard deviation 0.373 s. Durations ranged from 21.600 to 23.005 s.
+
+| Instrumented component | Share | Seconds/match | ms/round |
+|---|---:|---:|---:|
+| Players | 89.68% | 19.939 | 2.868 |
+| Coaches | 0.75% | 0.166 | 0.024 |
+| Simulation and runner | 9.58% | 2.130 | 0.306 |
+
+At this rate, one million decision rounds would take 53.1 minutes, ten million would take 8.86 hours and 100 million would take 3.69 days.
+
+### Correctness before the post-change measurements
+
+The Release build passed all 31 CTest cases and the reference harness passed all 35 Python tests. The separate [schedule matrix](../battlefield/README.md#extended-verification) played 140 complete matches. Every run matched all 49 mandatory files and the canonical round diagnostics byte for byte. ThreadSanitizer reported no race in the three focused session and pool tests (40 assertions). The full schedule matrix ran without sanitizer instrumentation.
+
+| Mode | Coverage | Matches |
+|---|---|---:|
+| Standalone | All ten seeds with single steps, chunks of 8, 32 and 128, and deterministic random chunks | 50 |
+| Interleaved | Five pairs of seeds with forced handoff to another thread | 10 |
+| Parallel | All ten seeds at 1, 2, 4, 8 and 16 workers with 32-round chunks, plus 8 workers with chunks of 1, 128 and complete matches | 80 |
