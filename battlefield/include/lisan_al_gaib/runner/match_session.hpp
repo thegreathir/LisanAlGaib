@@ -43,6 +43,7 @@ private:
                  std::shared_ptr<const agent::KickTableData>);
     [[nodiscard]] std::unique_lock<std::mutex> lock_if_pooled() const;
     [[nodiscard]] bool done() const noexcept;
+    [[nodiscard]] ArtifactSink* capture() const noexcept;
     void advance_exclusive(std::size_t rounds);
 };
 

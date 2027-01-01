@@ -7,6 +7,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <unistd.h>
 #include <stdexcept>
 
 namespace lisan_al_gaib::test_support {
@@ -19,6 +22,18 @@ class FileCapture final : public runner::ArtifactSink {
     std::array<std::uint64_t, 2 * protocol::kNumAgents> counts_{};
     std::vector<std::byte> buffer_;
     std::string diagnostics_;
+
+    // Honor TMPDIR so a disk-backed directory can be used on small hosts.
+    static File open_stream() {
+        auto path = (std::filesystem::temp_directory_path() / "e1-capture-XXXXXX").string();
+        const int fd = ::mkstemp(path.data());
+        if (fd < 0) throw std::runtime_error("Cannot open temporary match capture");
+        if (::unlink(path.c_str()) == 0) {
+            if (auto* file = ::fdopen(fd, "w+b")) return File(file, &std::fclose);
+        }
+        ::close(fd);
+        throw std::runtime_error("Cannot initialize temporary match capture");
+    }
 
     void write(std::size_t slot) {
         if (std::fwrite(buffer_.data(), 1, buffer_.size(), files_[slot].get()) != buffer_.size())
@@ -52,8 +67,7 @@ public:
         diagnostics_.clear();
         for (std::size_t i = 0; i < counts_.size(); ++i) {
             auto id = protocol::AgentId::from_canonical_index(i % protocol::kNumAgents);
-            files_.emplace_back(std::tmpfile(), &std::fclose);
-            if (!files_.back()) throw std::runtime_error("Cannot open temporary match capture");
+            files_.push_back(open_stream());
             buffer_ = protocol::encode_trace_header(i < protocol::kNumAgents
                 ? obs_stream(id).header : cmd_stream(id).header);
             write(i);

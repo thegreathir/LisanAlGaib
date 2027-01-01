@@ -1,6 +1,6 @@
 # Mutable state inventory
 
-Each upstream player, coach and server normally gets a separate process. In [Battlefield](../battlefield/README.md) these objects share a thread. Give every mutable value an owner and reset point. A thread-local cache would still mix players on that thread.
+Each upstream player, coach and server normally gets a separate process. In [Battlefield](../battlefield/README.md) these objects share a thread for each round. Independent matches can resume on different workers. Give every mutable value an owner and reset point. A thread-local cache would still mix players on that thread.
 
 The tables record known state and the tests that exercise it. Retain the IDs when updating an entry. For new globals, singletons, lazy initializers and address-dependent ordering, record their upstream source, embedded owner, readers and writers, reset behavior and regression coverage.
 
@@ -45,3 +45,4 @@ Each [HeliosPlayer](../battlefield/src/agent/player/helios_player.cpp) owns a [P
 | ID | State | Ownership and reset |
 | --- | --- | --- |
 | S-05 | Registration, per-agent command indices, phase ordinals, immediate commands, think flags and round buffers | Each `MatchSession` owns one callback context. It resets cursors, queues, actors and capture before registration, primes the first think and drains shutdown once. The legacy runner retains its engine and detaches callbacks before the context expires. Resumption tests compare every stream and diagnostic after interleaving and thread migration. |
+| S-06 | Session scheduling and shared inputs | Each pool owns a fixed Asio worker set, a batch guard and stable sessions. Only immutable formations and compatible kick data are shared. Duplicate seeds, retained references, worker exceptions and concurrent capture are covered by the pool tests. |

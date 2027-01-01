@@ -360,6 +360,10 @@ void MatchSession::advance_exclusive(std::size_t rounds) {
     }
 }
 
+ArtifactSink* MatchSession::capture() const noexcept {
+    return impl_->sink;
+}
+
 bool MatchSession::done() const noexcept {
     return impl_->complete;
 }

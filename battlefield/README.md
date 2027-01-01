@@ -1,6 +1,6 @@
 # Battlefield
 
-`battlefield` is the single-threaded C++20 engine. The [public umbrella header](include/lisan_al_gaib/battlefield.hpp) and CMake interface target `lisan_al_gaib::battlefield` expose the engine and its components.
+`battlefield` is the C++20 engine. Each match is single-threaded and independent matches can run concurrently. The [public umbrella header](include/lisan_al_gaib/battlefield.hpp) and CMake interface target `lisan_al_gaib::battlefield` expose the engine and its components.
 
 ## Build
 
@@ -17,7 +17,7 @@ The E1 triplet and CMake flags disable fast math and floating-point contraction.
 | --- | --- |
 | `e1`, `e1-arm64` | Static runtime with pinned floating-point flags for the selected architecture |
 | `e1-test`, `e1-arm64-test` | E1 runtime, ULG6 and Catch2 snapshot tests |
-| `e1-bench`, `e1-arm64-bench` | E1 Release runtime, snapshot tests and a standalone Catch2 benchmark |
+| `e1-bench`, `e1-arm64-bench` | E1 Release runtime, snapshot tests and standalone benchmarks |
 | `default`, `dynamic`, `default-test` | Standard x86-64 vcpkg builds with static, dynamic or test dependencies |
 | `legacy-ports-check` | Optional upstream library link check, run as `./build-legacy-ports/verify_ports_link` after building |
 
@@ -53,6 +53,23 @@ session.reset(7);
 
 Construction and reset prepare the first decision without committing it. Each step commits one synchronized round, including stopped time, then prepares the next decision or closes the match. `decision_round()` counts commits. Advancing zero rounds or an already finished session does nothing. An early `result()` throws. After an actor or simulation exception, reset before advancing again. Hand off between threads only after the previous call returns.
 
+## Running multiple matches
+
+```cpp
+using namespace lisan_al_gaib::runner;
+MatchPool pool(4);
+for (int seed = 0; seed < 10; ++seed)
+    pool.create_match(MatchRunnerConfig::make_e1_default(seed));
+pool.advance_all(32);
+pool.match(0).reset(42);
+pool.run_all();
+const auto result = pool.match(0).result();
+```
+
+The persistent Boost.Asio pool takes a positive worker count. Each blocking batch posts one task per unfinished match. `run_all()` gives each task the remainder of a match. A later batch can resume a session on any worker. Results and references remain in creation order. One match may finish earlier than its peers. Further batches skip it until reset.
+
+Use one controlling thread at a time. Pool calls and public access through retained session references throw `std::logic_error` during a batch. Give each match its own optional `ArtifactSink` and keep it alive until pool destruction. Leave the sink untouched during execution. A batch drains submitted tasks before propagating the first observed error. Successful matches keep their progress. Reset a failed session before retrying. Finish calls before destroying the pool.
+
 ## Testing
 
 ```sh
@@ -74,6 +91,24 @@ CTest discovers the Catch2 cases. Use `ctest --preset e1-test -N` to list them o
 | [Closed loop](tests/layer4_closed_loop/) | Play from seed with live decisions, then compare all 49 files and canonical diagnostics per seed |
 
 For the closed-loop check the runner uses the frozen server overlay, E1 defaults and installed formations. It reads the expected match outputs only after the match ends. The [state inventory](../docs/STATE_INVENTORY.md) records details that matter when resetting and interleaving players.
+
+## Extended verification
+
+Run the scheduling matrix separately after building the tests. It plays 140 regulation matches and compares all 49 artifacts plus the canonical round diagnostics for each. The tests spool streams to private temporary files. Use a disk-backed directory with at least 2 GiB free for ten concurrent captures. Substitute the ARM64 build directory on ARM64.
+
+```sh
+LC_ALL=C LANG=C TZ=UTC TMPDIR="$PWD/build-e1-test" ./build-e1-test/tests/battlefield_parity
+```
+
+For ThreadSanitizer on ARM64, use a separate build and run the focused concurrency cases.
+
+```sh
+cmake --preset e1-arm64-test -B build-e1-arm64-tsan \
+  -DCMAKE_CXX_FLAGS_RELEASE="-O1 -g1 -DNDEBUG -fsanitize=thread -fno-omit-frame-pointer"
+cmake --build build-e1-arm64-tsan --target battlefield_tests -j 1
+LC_ALL=C LANG=C TZ=UTC TSAN_OPTIONS=halt_on_error=1 \
+  ./build-e1-arm64-tsan/tests/battlefield_tests '[pool],[session]'
+```
 
 ## Single-core benchmark
 

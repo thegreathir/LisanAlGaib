@@ -9,7 +9,7 @@ using namespace lisan_al_gaib::test_support;
 TEST_CASE("Resumed matches reproduce all ten frozen seeds", "[session-parity]") {
     SnapshotLoader loader;
     const auto overlay = loader.read_config("server_d_e1.conf");
-    for (const auto& seed : loader.index().seeds) {
+    for (const auto& seed : loader.index().seeds) DYNAMIC_SECTION("seed_" << seed.seed) {
         for (const std::size_t chunk : {1, 8, 32, 128, 0}) {
             CAPTURE(seed.seed, chunk);
             FileCapture capture;
@@ -33,7 +33,7 @@ TEST_CASE("Interleaved matches migrate between threads with full artifact parity
     SnapshotLoader loader;
     const auto overlay = loader.read_config("server_d_e1.conf");
     const auto& seeds = loader.index().seeds;
-    for (std::size_t i = 0; i < seeds.size(); i += 2) {
+    for (std::size_t i = 0; i < seeds.size(); i += 2) DYNAMIC_SECTION("pair_" << i / 2) {
         FileCapture first, second;
         MatchSession a(closed_loop_config(seeds[i].seed, overlay), &first);
         MatchSession b(closed_loop_config(seeds[i + 1].seed, overlay), &second);

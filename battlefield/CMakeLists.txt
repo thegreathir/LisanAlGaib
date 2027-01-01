@@ -26,6 +26,8 @@ endif()
 # Core runtime dependencies only (NO test dependencies here)
 find_package(librcsc CONFIG REQUIRED)
 find_package(helios-base CONFIG REQUIRED)
+find_package(Boost CONFIG REQUIRED COMPONENTS asio)
+find_package(Threads REQUIRED)
 
 # ---------------------------------------------------------------------------
 # 1. battlefield_protocol (STL-only: typed E1 events, validator, Trace v1)
@@ -240,16 +242,18 @@ if(BATTLEFIELD_BUILD_ULG6)
 endif()
 
 # ---------------------------------------------------------------------------
-# 5. battlefield_runner (single-threaded closed-loop MatchRunner & ArtifactSink)
+# 5. battlefield_runner (resumable closed-loop matches and independent worker scheduling)
 # ---------------------------------------------------------------------------
 add_library(battlefield_runner STATIC
     src/runner/artifact_sink.cpp
     src/runner/match_runner.cpp
     src/runner/match_session.cpp
+    src/runner/match_pool.cpp
 )
 add_library(lisan_al_gaib::runner ALIAS battlefield_runner)
 
 target_link_libraries(battlefield_runner
+    PRIVATE Boost::asio Threads::Threads
     PUBLIC
         lisan_al_gaib::sim
         lisan_al_gaib::agent
