@@ -2,6 +2,7 @@ name: C++ Catch2
 
 on:
   push:
+    branches: [main]
     paths:
       - 'battlefield/**'
       - 'snapshots/e1-d-reference-phase1/**'
@@ -11,7 +12,6 @@ on:
       - 'battlefield/**'
       - 'snapshots/e1-d-reference-phase1/**'
       - '.github/workflows/catch2.yml'
-  workflow_dispatch:
 
 permissions:
   contents: read
