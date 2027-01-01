@@ -331,3 +331,34 @@ TEST_CASE("Open-loop 24 agents match all 10 frozen seeds byte-for-byte (interlea
         }
     }
 }
+
+TEST_CASE("Localization resampling preserves L02's first kickoff turn on every architecture", "[agent][player][rng]") {
+    const auto snap = SnapshotLoader().load_seed(0, SnapshotComponent::Obs | SnapshotComponent::Cmd);
+    const AgentId id{Side::Left, 2, AgentRole::Player};
+    const auto obs = decode_obs_stream(snap.obs_raw.at("L02"), id);
+    const auto expected = decode_cmd_stream(snap.cmd_raw.at("L02"), id);
+    HeliosPlayer player(load_shared_formations(), build_shared_kick_table(obs));
+    player.reset(make_e1_player_config("HELIOS_L", false));
+    PlayerCmdEnvelopeTracker out(id);
+    out.emit(player.initial_command());
+
+    // The original ARM64 divergence occurred before the first running cycle.
+    for (const auto& event : obs.events) {
+        if (event.cycle > 0) break;
+        out.observe(event);
+        std::vector<CmdPayload> commands;
+        player.on_observation(event, commands);
+        for (const auto& cmd : commands) out.emit(cmd);
+        if (std::holds_alternative<ObsThink>(event.payload)) {
+            commands.clear();
+            player.decide(commands);
+            for (const auto& cmd : commands) out.emit(cmd);
+        }
+    }
+    constexpr std::size_t kickoff_turn = 304;
+    REQUIRE(out.stream.events.size() > kickoff_turn);
+    const auto& turn = out.stream.events[kickoff_turn];
+    REQUIRE(turn.cycle == 0);
+    REQUIRE(turn.stopped_count == 99);
+    REQUIRE(std::get<CmdTurn>(turn.payload).moment == std::get<CmdTurn>(expected.events.at(kickoff_turn).payload).moment);
+}

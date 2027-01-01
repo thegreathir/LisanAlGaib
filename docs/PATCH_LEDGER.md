@@ -30,7 +30,7 @@ Both entries are classified as `isolation`. The embedded agents are modified imp
 
 | ID | Source | In-tree changes |
 | --- | --- | --- |
-| V-01 | [librcsc a29e97a4](https://github.com/helios-base/librcsc/tree/a29e97a4c6cc18f231deed0d3465eab9421113e8) | [World model and perception](../battlefield/src/agent/world/) use typed observations and commands, private localization randomness, isolated visibility and teammate history, and a logging stub. |
+| V-01 | [librcsc a29e97a4](https://github.com/helios-base/librcsc/tree/a29e97a4c6cc18f231deed0d3465eab9421113e8) | [World model and perception](../battlefield/src/agent/world/) use typed observations and commands, private localization randomness with explicit y, x, then candidate-index draw order, isolated visibility and teammate history, and a logging stub. |
 | V-02 | [HELIOS Base 6fcfbf5b](https://github.com/helios-base/helios-base/tree/6fcfbf5b296d3af8bec2b5bcfe1b8d72f484cf37) | [Player logic](../battlefield/src/agent/player/) isolates strategy, actions, planners and caches. The [coach adaptation](../battlefield/src/agent/coach/) keeps substitution state private to each team. |
 
 Keep upstream copyright and license notices. Track mutable state and reset behavior in the [state inventory](STATE_INVENTORY.md). The [embedded simulator](../battlefield/src/sim/) and [ULG6 writer](../battlefield/src/ulg6/) implement the server behavior separately from the overlay patches.

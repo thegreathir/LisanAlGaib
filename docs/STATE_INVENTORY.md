@@ -23,7 +23,7 @@ Each [HeliosPlayer](../battlefield/src/agent/player/helios_player.cpp) owns a [P
 
 | ID | Upstream state | Embedded ownership and reset |
 | --- | --- | --- |
-| L-01 | [LocalizationDefault](https://github.com/helios-base/librcsc/blob/a29e97a4c6cc18f231deed0d3465eab9421113e8/rcsc/player/localization_default.cpp#L839-L882) resampling | Each [localizer](../battlefield/src/agent/world/localization_default.cpp) starts with its own MT19937 seeded to `49827140`, independent of the match seed. |
+| L-01 | [LocalizationDefault](https://github.com/helios-base/librcsc/blob/a29e97a4c6cc18f231deed0d3465eab9421113e8/rcsc/player/localization_default.cpp#L839-L882) resampling | Each [localizer](../battlefield/src/agent/world/localization_default.cpp) starts with its own MT19937 seeded to `49827140`, independent of the match seed. Resampling draws y, x, then the point index, matching GCC on x86-64. The L02 kickoff regression checks the first ARM64 divergence. |
 | L-02 | [WorldModel](https://github.com/helios-base/librcsc/blob/a29e97a4c6cc18f231deed0d3465eab9421113e8/rcsc/player/world_model.cpp#L4168-L4176), visibility and synchronization | Each player resets its [world model](../battlefield/src/agent/world/world_model.cpp), previous teammate history, `ViewGridMap` and `SeeState`. |
 | H-01 | [Strategy](https://github.com/helios-base/helios-base/blob/6fcfbf5b296d3af8bec2b5bcfe1b8d72f484cf37/src/player/strategy.cpp) | Keep initialization, update times and stamina recovery private to each player. Share read-only formation data. |
 | H-02 | Tackle, goalie free kick and other action caches | `PlayerActionCaches` holds the tackle result and angle, goalie movement flags, wait counters, neck scans and action timestamps. Clear them on player reset. |
