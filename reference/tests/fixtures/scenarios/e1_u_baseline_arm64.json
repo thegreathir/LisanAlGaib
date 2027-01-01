@@ -7,7 +7,7 @@
   "trace_schema_version": 1,
   "docker": {
     "image_tag": "lisan-al-gaib/u-baseline:phase0-arm64-9e69481",
-    "image_digest": "sha256:1caaddb06809699784c9bde2c02246705c1c1fe65fa2a013e4a4a457daa9ef6d",
+    "image_digest": "sha256:e5de8b52283987d15a52749b2c244a5372a917fc6f5b1ef26ac36e5c0a87c934",
     "base_image_digest": "sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09"
   },
   "sources": {
