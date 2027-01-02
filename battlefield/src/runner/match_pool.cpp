@@ -1,4 +1,5 @@
 #include "lisan_al_gaib/runner/match_pool.hpp"
+#include "pool_access.hpp"
 
 #include "lisan_al_gaib/agent/formation_set.hpp"
 #include "lisan_al_gaib/agent/kick_table_data.hpp"
@@ -16,19 +17,13 @@
 namespace lisan_al_gaib::runner {
 
 struct MatchPool::Impl {
-    std::mutex mutex;
+    std::atomic_flag busy{};
     std::vector<std::unique_ptr<MatchSession>> matches;
     std::shared_ptr<const agent::FormationSet> formations;
     std::shared_ptr<const agent::KickTableData> kicks;
     boost::asio::thread_pool workers;
 
     explicit Impl(std::size_t count) : workers(count) {}
-
-    std::unique_lock<std::mutex> acquire() {
-        std::unique_lock lock(mutex, std::try_to_lock);
-        if (!lock) throw std::logic_error("MatchPool is busy");
-        return lock;
-    }
 };
 
 MatchPool::MatchPool(std::size_t workers) {
@@ -41,7 +36,7 @@ MatchPool::~MatchPool() {
 }
 
 std::size_t MatchPool::create_match(const MatchRunnerConfig& cfg, ArtifactSink* sink) {
-    auto lock = impl_->acquire();
+    detail::PoolAccess access(&impl_->busy);
     if (sink && std::ranges::any_of(impl_->matches, [sink](const auto& m) { return m->capture() == sink; })) {
         throw std::invalid_argument("Each match requires a distinct artifact sink");
     }
@@ -56,15 +51,15 @@ std::size_t MatchPool::create_match(const MatchRunnerConfig& cfg, ArtifactSink* 
     if (!kicks || !kicks->matches(sp, pp)) kicks = agent::KickTableData::create(sp, pp);
 
     auto session = std::unique_ptr<MatchSession>(new MatchSession(cfg, sink, impl_->formations, kicks));
-    session->pool_mutex_ = &impl_->mutex;
+    session->pool_busy_ = &impl_->busy;
     impl_->matches.push_back(std::move(session));
     return impl_->matches.size() - 1;
 }
 
 void MatchPool::advance_all(std::size_t rounds) {
-    // Hold the caller-side lock until even the last failing task has drained.
-    // Workers exclusively own their assigned session and never take this lock.
-    auto lock = impl_->acquire();
+    // Keep the pool busy until even the last failing task has drained.
+    // Workers exclusively own their assigned session during the batch.
+    detail::PoolAccess access(&impl_->busy);
     if (!rounds) return;
     std::vector<std::future<void>> futures;
     futures.reserve(impl_->matches.size());
@@ -100,17 +95,17 @@ void MatchPool::run_all() {
 }
 
 const MatchSession& MatchPool::match(std::size_t id) const {
-    auto lock = impl_->acquire();
+    detail::PoolAccess access(&impl_->busy);
     return *impl_->matches.at(id);
 }
 
 MatchSession& MatchPool::match(std::size_t id) {
-    auto lock = impl_->acquire();
+    detail::PoolAccess access(&impl_->busy);
     return *impl_->matches.at(id);
 }
 
 std::size_t MatchPool::size() const {
-    auto lock = impl_->acquire();
+    detail::PoolAccess access(&impl_->busy);
     return impl_->matches.size();
 }
 

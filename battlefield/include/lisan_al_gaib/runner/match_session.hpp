@@ -2,8 +2,8 @@
 
 #include "lisan_al_gaib/runner/match_runner.hpp"
 
+#include <atomic>
 #include <memory>
-#include <mutex>
 
 namespace lisan_al_gaib::agent {
 class FormationSet;
@@ -35,13 +35,12 @@ private:
     friend class MatchPool;
     struct Impl;
     std::unique_ptr<Impl> impl_;
-    std::mutex* pool_mutex_ = nullptr;
+    std::atomic_flag* pool_busy_ = nullptr;
 
     MatchSession(const MatchRunnerConfig&, const ActorRoster&, ArtifactSink*, sim::MatchEngine&);
     MatchSession(const MatchRunnerConfig&, ArtifactSink*,
                  std::shared_ptr<const agent::FormationSet>,
                  std::shared_ptr<const agent::KickTableData>);
-    [[nodiscard]] std::unique_lock<std::mutex> lock_if_pooled() const;
     [[nodiscard]] bool done() const noexcept;
     [[nodiscard]] ArtifactSink* capture() const noexcept;
     void advance_exclusive(std::size_t rounds);

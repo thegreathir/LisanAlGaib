@@ -1,4 +1,5 @@
 #include "lisan_al_gaib/runner/match_session.hpp"
+#include "pool_access.hpp"
 #include "lisan_al_gaib/agent/helios_coach.hpp"
 #include "lisan_al_gaib/agent/helios_player.hpp"
 
@@ -325,15 +326,8 @@ MatchSession::MatchSession(const MatchRunnerConfig& cfg, ArtifactSink* sink,
 
 MatchSession::~MatchSession() = default;
 
-std::unique_lock<std::mutex> MatchSession::lock_if_pooled() const {
-    if (!pool_mutex_) return {};
-    std::unique_lock lock(*pool_mutex_, std::try_to_lock);
-    if (!lock) throw std::logic_error("MatchPool is busy");
-    return lock;
-}
-
 void MatchSession::reset(std::uint64_t seed) {
-    auto lock = lock_if_pooled();
+    detail::PoolAccess access(pool_busy_);
     if (seed > std::numeric_limits<std::int32_t>::max()) {
         throw std::invalid_argument("E1 seed out of range");
     }
@@ -346,7 +340,7 @@ void MatchSession::step() {
 }
 
 void MatchSession::advance(std::size_t rounds) {
-    auto lock = lock_if_pooled();
+    detail::PoolAccess access(pool_busy_);
     advance_exclusive(rounds);
 }
 
@@ -369,17 +363,17 @@ bool MatchSession::done() const noexcept {
 }
 
 bool MatchSession::finished() const {
-    auto lock = lock_if_pooled();
+    detail::PoolAccess access(pool_busy_);
     return done();
 }
 
 std::uint64_t MatchSession::decision_round() const {
-    auto lock = lock_if_pooled();
+    detail::PoolAccess access(pool_busy_);
     return impl_->engine_.round_ordinal();
 }
 
 MatchResult MatchSession::result() const {
-    auto lock = lock_if_pooled();
+    detail::PoolAccess access(pool_busy_);
     if (!done()) throw std::logic_error("Match is incomplete");
     const auto& engine = impl_->engine_;
     return {engine.time(), engine.team_left().point, engine.team_right().point, engine.round_ordinal()};

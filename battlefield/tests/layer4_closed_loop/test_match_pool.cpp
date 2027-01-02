@@ -86,3 +86,38 @@ TEST_CASE("MatchPool rejects concurrent access and drains other workers on failu
     REQUIRE(pool.match(0).decision_round() == 1);
     REQUIRE(retained.decision_round() == 65);
 }
+
+TEST_CASE("MatchPool rejects reentrant access from synchronous sink callbacks", "[pool]") {
+    struct ReentrantCapture final : ArtifactSink {
+        MatchPool* pool = nullptr;
+        MatchSession* retained = nullptr;
+        int callbacks = 0;
+
+        void check_access() {
+            ++callbacks;
+            CHECK_THROWS_AS(pool->size(), std::logic_error);
+            if (retained) CHECK_THROWS_AS(retained->decision_round(), std::logic_error);
+        }
+
+        void reset() override {
+            ArtifactSink::reset();
+            check_access();
+        }
+
+        void on_commit_diag(const lisan_al_gaib::protocol::CommitDiagRecord&) override {
+            check_access();
+        }
+    } sink;
+
+    MatchPool pool(1);
+    sink.pool = &pool;
+    const auto id = pool.create_match(MatchRunnerConfig::make_e1_default(42), &sink);
+    REQUIRE(sink.callbacks == 1);
+    sink.retained = &pool.match(id);
+    sink.retained->reset(7);
+    REQUIRE(sink.callbacks == 2);
+    sink.retained->step();
+    REQUIRE(sink.callbacks == 3);
+    CHECK(pool.size() == 1);
+    CHECK(sink.retained->decision_round() == 1);
+}

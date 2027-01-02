@@ -70,7 +70,9 @@ const auto result = pool.match(0).result();
 
 The persistent Boost.Asio pool takes a positive worker count. Each blocking batch posts one task per unfinished match. `run_all()` gives each task the remainder of a match. A later batch can resume a session on any worker. Results and references remain in creation order. One match may finish earlier than its peers. Further batches skip it until reset.
 
-Use one controlling thread at a time. Pool calls and public access through retained session references throw `std::logic_error` during a batch. Give each match its own optional `ArtifactSink` and keep it alive until pool destruction. Leave the sink untouched during execution. A batch drains submitted tasks before propagating the first observed error. Successful matches keep their progress. Reset a failed session before retrying. Finish calls before destroying the pool.
+Use one controlling thread at a time. While a pool operation or a call on a pooled session is active, further calls through the pool or retained session references throw `std::logic_error`. This includes calls from artifact callbacks during creation, reset and play.
+
+Give each match its own optional `ArtifactSink` and keep it alive until pool destruction. Leave the sink untouched during execution. A batch drains submitted tasks before propagating the first observed error. Successful matches keep their progress. Reset a failed session before retrying. Finish calls before destroying the pool.
 
 ## Testing
 
