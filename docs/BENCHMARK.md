@@ -1,5 +1,9 @@
 # E1 Benchmarks
 
+On the Apple M1, the fastest complete-match configuration reached **1,495.75 decision rounds/s**, 4.96× the original M1 single-core rate. The fastest configuration with a pause after every decision round reached **1,197.53 rounds/s**.
+
+[Parallel results](#m1-parallel-results) · [M1 before](#m1-single-core-results-before-the-refactor-2027-01-01) · [M1 after](#m1-single-core-results-after-the-refactor-2027-01-01) · [Intel baseline](#intel-core-i9-14900k-single-core-baseline-2026-12-31)
+
 ## Intel Core i9-14900K single-core baseline (2026-12-31)
 
 Measured closed-loop rollout throughput of the HELIOS agents on the frozen E1 seeds. Raw data: [e1-bench-2026-12-31.csv](assets/e1-bench-2026-12-31.csv).
@@ -166,3 +170,53 @@ The Release build passed all 31 CTest cases and the reference harness passed all
 | Standalone | All ten seeds with single steps, chunks of 8, 32 and 128, and deterministic random chunks | 50 |
 | Interleaved | Five pairs of seeds with forced handoff to another thread | 10 |
 | Parallel | All ten seeds at 1, 2, 4, 8 and 16 workers with 32-round chunks, plus 8 workers with chunks of 1, 128 and complete matches | 80 |
+
+## M1 parallel results
+
+2027-01-01 to 2027-01-02 UTC · Revision `5ae2a18` · [All measurements and derived rates](assets/e1-arm64-parallel-2027-01-01.csv) · [Reproduction commands](../battlefield/README.md#parallel-benchmark)
+
+The fastest complete-match run used **24 workers** and reached **1,495.75 rounds/s** (774.6 matches/hour). When the caller needed control every decision round, **12 workers** performed best at **1,197.53 rounds/s**. These results cover simulation and live HELIOS decisions without Python or policy inference.
+
+**Eight workers are a good starting point on this M1.** They reached 95.9% of the best complete-match throughput and 99.3% of the best one-round throughput. At eight workers, letting each match advance 32 rounds per batch recovered most of the complete-match throughput while still returning control 222 times per run.
+
+![Measured throughput for all 45 worker and chunk configurations](assets/e1-arm64-parallel-2027-01-01.svg)
+
+### Complete matches
+
+Each worker finishes its assigned match before taking another. Speedup uses the original M1 rate of 301.83 rounds/s. The Intel ratio uses the historical 392.33 rounds/s baseline from a different machine.
+
+| Workers | Rounds/s | Matches/hour | M1 speedup | Intel ratio | Peak RSS (MiB) |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 310.16 | 160.6 | 1.03× | 0.79× | 347.1 |
+| 2 | 610.84 | 316.3 | 2.02× | 1.56× | 346.6 |
+| 4 | 1,162.44 | 602.0 | 3.85× | 2.96× | 347.1 |
+| 8 | 1,434.43 | 742.8 | 4.75× | 3.66× | 348.1 |
+| 12 | 1,461.56 | 756.9 | 4.84× | 3.73× | 350.6 |
+| 16 | 1,477.50 | 765.1 | 4.90× | 3.77× | 353.1 |
+| 20 | 1,492.07 | 772.7 | 4.94× | 3.80× | 355.1 |
+| 24 | 1,495.75 | 774.6 | 4.96× | 3.81× | 357.6 |
+| 32 | 1,467.04 | 759.7 | 4.86× | 3.74× | 361.1 |
+
+### Synchronized batches
+
+The first four result columns give aggregate decision rounds/s. The time change compares one-round batches with complete matches at the same worker count. The last column shows the mean cost of dispatching and waiting for 40 empty tasks in a separate calibration after each one-round run.
+
+| Workers | 1 round | 8 rounds | 32 rounds | 128 rounds | Time change at 1 round | Empty batch (µs) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 279.92 | 305.26 | 309.80 | 311.26 | +10.8% | 41.5 |
+| 2 | 520.91 | 581.70 | 592.03 | 596.84 | +17.3% | 30.8 |
+| 4 | 982.02 | 1,059.71 | 1,074.22 | 1,094.03 | +18.4% | 63.7 |
+| 8 | 1,188.98 | 1,339.95 | 1,403.38 | 1,391.40 | +20.6% | 174.8 |
+| 12 | 1,197.53 | 1,356.34 | 1,393.90 | 1,414.65 | +22.0% | 195.4 |
+| 16 | 1,192.82 | 1,346.86 | 1,403.80 | 1,421.95 | +23.9% | 141.4 |
+| 20 | 1,183.86 | 1,346.75 | 1,401.31 | 1,432.22 | +26.0% | 236.9 |
+| 24 | 1,168.24 | 1,344.02 | 1,411.91 | 1,435.91 | +28.0% | 200.4 |
+| 32 | 1,124.08 | 1,302.16 | 1,408.68 | 1,424.15 | +30.5% | 192.6 |
+
+### Method and limits
+
+- Each of 45 separate processes ran 40 matches, repeating the ten seeds four times. All 1,800 matches passed final cycle, score and round-count checks. Each case covered 278,076 decision rounds. The byte comparisons above ran separately from timing.
+- CPU affinity was 4 for one worker, 4–5 for two, 4–7 for four, and 0–7 for eight or more. Counts over eight oversubscribe this M1. The eight-core runs include four efficiency cores.
+- Timing starts with sequential reset and registration of the 40 prepared sessions. It ends when all matches finish. Pool construction, asset loading, capture and validation are excluded. Peak resident memory ranged from 346.6 to 372.1 MiB across configurations.
+- The calibration uses a separate Asio pool, one warm-up batch and 1,000 measured batches. The observed time change also includes load imbalance, thread migration, cache effects, frequency variation and waiting for the last task in each batch.
+- Each configuration has one aggregate measurement. Small differences between configurations may reflect host load or thermal conditions. The CSV includes matches/hour and ratios to both single-core M1 runs and the Intel measurement for every case.
