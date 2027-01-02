@@ -127,3 +127,23 @@ TEST_CASE("Trace v1 enforces strict competition role separation fail-closed", "[
         REQUIRE_THROWS_AS(decode_obs_stream(coach_cmd), TraceFormatError);
     }
 }
+
+TEST_CASE("Incremental trace records reject unknown roles before writing", "[protocol][append]") {
+    const auto unknown = static_cast<AgentRole>(2);
+    const std::vector<std::byte> prefix{std::byte{0xab}};
+    auto out = prefix;
+    SECTION("Coach observation") {
+        ObsEvent obs;
+        obs.payload = ObsSeeGlobal{};
+        CHECK_THROWS_AS(append_record(out, unknown, 0, obs), TraceFormatError);
+        CHECK(out == prefix);
+        REQUIRE_NOTHROW(append_record(out, AgentRole::OnlineCoach, 0, obs));
+    }
+    SECTION("Coach command") {
+        CmdEvent cmd;
+        cmd.payload = CmdEye{1};
+        CHECK_THROWS_AS(append_record(out, unknown, 0, cmd), TraceFormatError);
+        CHECK(out == prefix);
+        REQUIRE_NOTHROW(append_record(out, AgentRole::OnlineCoach, 0, cmd));
+    }
+}
