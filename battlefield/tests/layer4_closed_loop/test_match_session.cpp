@@ -35,3 +35,29 @@ TEST_CASE("MatchSession advances stopped rounds, migrates and resets independent
     REQUIRE_FALSE(diff_commit_diag(before, sink.commit_diag()));
     REQUIRE_THROWS_AS(MatchSession(cfg, ActorRoster{}), std::invalid_argument);
 }
+
+TEST_CASE("Default E1 matches finish without a server overlay", "[runner][defaults]") {
+    const auto cfg = MatchRunnerConfig::make_e1_default(42);
+    // Bound both calls so a missing automatic kickoff fails instead of hanging.
+    constexpr std::size_t max_rounds = 7200;
+    MatchSession session(cfg);
+    session.advance(max_rounds);
+    REQUIRE(session.finished());
+    const auto expected = session.result();
+    REQUIRE(expected.final_cycle == 6000);
+
+    MatchPool pool(1);
+    const auto id = pool.create_match(cfg);
+    pool.advance_all(max_rounds);
+    REQUIRE(pool.match(id).finished());
+    const auto result = pool.match(id).result();
+    CHECK(result.final_cycle == expected.final_cycle);
+    CHECK(result.total_rounds == expected.total_rounds);
+    CHECK(result.score_left == expected.score_left);
+    CHECK(result.score_right == expected.score_right);
+}
+
+TEST_CASE("Explicit server settings override E1 runner defaults", "[runner][defaults]") {
+    const auto cfg = MatchRunnerConfig::make_e1_default(42, "server::auto_mode = false\n");
+    CHECK_FALSE(cfg.sim_config.server.auto_mode);
+}

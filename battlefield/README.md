@@ -39,6 +39,8 @@ The simulator implements the reference server behavior in C++. The runtime links
 
 ## Resuming a match
 
+`MatchRunnerConfig::make_e1_default(seed)` configures a synchronous regulation match with automatic kickoff and shutdown. No server overlay is required. An optional overlay takes precedence. Disabling `auto_mode` leaves the runner waiting for an external kickoff.
+
 `runner::MatchSession session(config)` creates independent HELIOS players and coaches. Pass `(config, roster, sink)` to use exclusively borrowed actors and an optional recorder. Keep them alive for the session. The borrowed constructor honors `config.reset_actors`. Creating owned actors and explicitly resetting a session always initializes the actors.
 
 ```cpp

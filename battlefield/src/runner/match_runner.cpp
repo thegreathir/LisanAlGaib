@@ -12,6 +12,14 @@ MatchRunnerConfig MatchRunnerConfig::make_e1_default(
     std::string team_right
 ) {
     MatchRunnerConfig cfg;
+    // The embedded runner has no external controller to start or end play.
+    auto& server = cfg.sim_config.server;
+    server.auto_mode = true;
+    server.synch_mode = true;
+    server.nr_extra_halfs = 0;
+    server.penalty_shoot_outs = false;
+    server.max_monitors = 0;
+
     if (!server_overlay_text.empty()) {
         cfg.sim_config.apply_overlay_text(server_overlay_text);
     }
