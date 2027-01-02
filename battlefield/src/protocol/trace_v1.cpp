@@ -1185,6 +1185,25 @@ CmdStream decode_cmd_stream(std::span<const std::byte> data, std::optional<Agent
     return stream;
 }
 
+void append_record(std::vector<std::byte>& out, AgentRole role, std::uint64_t i, const ObsEvent& ev) {
+    ByteWriter w(out);
+    if (ev.stream_index != i) {
+        throw TraceFormatError("Non-monotonic stream_index while encoding OBS stream");
+    }
+    validate_obs_event(role, ev);
+    const auto [bitmap, fields] = encode_obs_payload(ev.payload);
+    const std::uint32_t body_len = static_cast<std::uint32_t>(kTraceRecordMetaSize + fields.size());
+    w.write_u32(body_len);
+    w.write_u64(ev.stream_index);
+    w.write_i32(ev.cycle);
+    w.write_u32(ev.stopped_count);
+    w.write_u8(static_cast<std::uint8_t>(ev.phase));
+    w.write_u16(ev.message_ordinal);
+    w.write_u16(static_cast<std::uint16_t>(ev.kind()));
+    w.write_u64(bitmap);
+    w.write_bytes(fields);
+}
+
 std::vector<std::byte> encode_obs_stream(const ObsStream& stream) {
     if (stream.header.direction != Direction::Obs) {
         throw TraceFormatError("encode_obs_stream requires Direction::Obs header");
@@ -1193,26 +1212,29 @@ std::vector<std::byte> encode_obs_stream(const ObsStream& stream) {
         throw TraceFormatError("Cannot encode empty Trace v1 OBS stream");
     }
     std::vector<std::byte> out = encode_trace_header(stream.header);
-    ByteWriter w(out);
     for (std::uint64_t i = 0; i < stream.events.size(); ++i) {
-        const auto& ev = stream.events[i];
-        if (ev.stream_index != i) {
-            throw TraceFormatError("Non-monotonic stream_index while encoding OBS stream");
-        }
-        validate_obs_event(stream.header.agent_role, ev);
-        const auto [bitmap, fields] = encode_obs_payload(ev.payload);
-        const std::uint32_t body_len = static_cast<std::uint32_t>(kTraceRecordMetaSize + fields.size());
-        w.write_u32(body_len);
-        w.write_u64(ev.stream_index);
-        w.write_i32(ev.cycle);
-        w.write_u32(ev.stopped_count);
-        w.write_u8(static_cast<std::uint8_t>(ev.phase));
-        w.write_u16(ev.message_ordinal);
-        w.write_u16(static_cast<std::uint16_t>(ev.kind()));
-        w.write_u64(bitmap);
-        w.write_bytes(fields);
+        append_record(out, stream.header.agent_role, i, stream.events[i]);
     }
     return out;
+}
+
+void append_record(std::vector<std::byte>& out, AgentRole role, std::uint64_t i, const CmdEvent& ev) {
+    ByteWriter w(out);
+    if (ev.stream_index != i) {
+        throw TraceFormatError("Non-monotonic stream_index while encoding CMD stream");
+    }
+    validate_cmd_event(role, ev);
+    const auto [bitmap, fields] = encode_cmd_payload(ev.payload);
+    const std::uint32_t body_len = static_cast<std::uint32_t>(kTraceRecordMetaSize + fields.size());
+    w.write_u32(body_len);
+    w.write_u64(ev.stream_index);
+    w.write_i32(ev.cycle);
+    w.write_u32(ev.stopped_count);
+    w.write_u8(static_cast<std::uint8_t>(ev.phase));
+    w.write_u16(ev.message_ordinal);
+    w.write_u16(static_cast<std::uint16_t>(ev.kind()));
+    w.write_u64(bitmap);
+    w.write_bytes(fields);
 }
 
 std::vector<std::byte> encode_cmd_stream(const CmdStream& stream) {
@@ -1223,24 +1245,8 @@ std::vector<std::byte> encode_cmd_stream(const CmdStream& stream) {
         throw TraceFormatError("Cannot encode empty Trace v1 CMD stream");
     }
     std::vector<std::byte> out = encode_trace_header(stream.header);
-    ByteWriter w(out);
     for (std::uint64_t i = 0; i < stream.events.size(); ++i) {
-        const auto& ev = stream.events[i];
-        if (ev.stream_index != i) {
-            throw TraceFormatError("Non-monotonic stream_index while encoding CMD stream");
-        }
-        validate_cmd_event(stream.header.agent_role, ev);
-        const auto [bitmap, fields] = encode_cmd_payload(ev.payload);
-        const std::uint32_t body_len = static_cast<std::uint32_t>(kTraceRecordMetaSize + fields.size());
-        w.write_u32(body_len);
-        w.write_u64(ev.stream_index);
-        w.write_i32(ev.cycle);
-        w.write_u32(ev.stopped_count);
-        w.write_u8(static_cast<std::uint8_t>(ev.phase));
-        w.write_u16(ev.message_ordinal);
-        w.write_u16(static_cast<std::uint16_t>(ev.kind()));
-        w.write_u64(bitmap);
-        w.write_bytes(fields);
+        append_record(out, stream.header.agent_role, i, stream.events[i]);
     }
     return out;
 }

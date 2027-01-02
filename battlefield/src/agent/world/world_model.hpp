@@ -40,7 +40,6 @@
 #include "view_grid_map.hpp"
 #include "intercept_table.hpp"
 #include "penalty_kick_state.hpp"
-#include "world_state.hpp"
 
 // timer removed
 #include <rcsc/geom/vector_2d.h>
@@ -123,10 +122,6 @@ private:
     GameTime M_training_time; //!< training start/end time for keepaway
 
     bool M_valid; //!< if this world model is initialized, true.
-
-    //////////////////////////////////////////////////
-    WorldState::Cont M_states;
-    WorldState::Map M_state_map;
 
     //////////////////////////////////////////////////
     // field object instance
@@ -770,43 +765,6 @@ public:
       \return game time object
      */
     const GameTime & trainingTime() const { return M_training_time; }
-
-    //
-    // state information
-    //
-
-    /*!
-      \brief get state as vector container
-      \return const referenct to the state container
-     */
-    const WorldState::Cont & states() const
-    {
-        return M_states;
-    }
-
-    /*!
-      \brief get state as map container
-      \return const referenct to the state container
-     */
-    const WorldState::Map & stateMap() const
-    {
-        return M_state_map;
-    }
-
-    /*!
-      \brief get state specified by game time
-      \param t game time
-      \return const pointer to the WorldState instance. if not found, returns nullptr
-    */
-    WorldState::ConstPtr getState( const GameTime & t ) const
-    {
-        WorldState::Map::const_iterator it = M_state_map.find( t );
-        if ( it != M_state_map.end() )
-        {
-            return it->second;
-        }
-        return WorldState::ConstPtr();
-    }
 
     /*!
       \brief get self info

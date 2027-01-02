@@ -79,8 +79,6 @@ namespace lisan_al_gaib::agent::iso {
 
 namespace  {
 
-const std::size_t MAX_STATE_RECORD = 6000; //!< maximum number of state records
-
 /*!
   \brief create specific player reference set
   \param players player instance container
@@ -380,8 +378,6 @@ WorldModel::WorldModel( PlayerRuntimeCtx & ctx )
         M_our_players_array[i] = nullptr;
         M_their_players_array[i] = nullptr;
     }
-
-    M_states.reserve( MAX_STATE_RECORD );
 }
 
 void
@@ -418,9 +414,6 @@ WorldModel::resetAll()
     M_game_mode = GameMode{};
     M_training_time.assign( -1, 0 );
     M_valid = true;
-
-    M_states.clear();
-    M_state_map.clear();
 
     M_self = SelfObject( &M_ctx );
     M_ball = BallObject( &M_ctx );
@@ -2019,35 +2012,8 @@ WorldModel::updateJustBeforeDecision( const ActionEffector & act,
                                 interceptTable().teammateStep(),
                                 interceptTable().opponentStep() );
 
-    if ( gameMode().type() == GameMode::BeforeKickOff
-         || gameMode().type() == GameMode::TimeOver )
-    {
-        M_states.clear();
-        M_state_map.clear();
-    }
-    else
-    {
-        WorldState::ConstPtr new_state = std::make_shared< WorldState >( *this );
-
-        M_states.push_back( new_state );
-        auto [it, inserted] = M_state_map.try_emplace( time(), new_state );
-
-        if ( ! inserted )
-        {
-            // already exists
-            M_states.pop_back();
-            std::cerr << teamName() << " : " << self().unum() << " "
-                      << time() << " (updateJustBeforeDecision) already exists in state_map"
-                      << std::endl;
-        }
-
-        if ( M_states.size() > MAX_STATE_RECORD )
-        {
-            M_state_map.erase( M_states.front()->time() );
-            // vector::erase is O(n), but the size is small, so it is acceptable.
-            M_states.erase( M_states.begin() );
-        }
-    }
+    // Embedded HELIOS has no readers of librcsc's full WorldState archive.
+    // The live model and its decision-specific histories remain player-local.
 }
 
 /*-------------------------------------------------------------------*/

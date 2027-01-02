@@ -1,6 +1,6 @@
 # Mutable state inventory
 
-Each upstream player, coach and server normally gets a separate process. In [Battlefield](../battlefield/README.md) these objects share a thread. Give every mutable value an owner and reset point. A thread-local cache would still mix players on that thread.
+Each upstream player, coach and server normally gets a separate process. In [Battlefield](../battlefield/README.md) these objects share a thread for each round. Independent matches can resume on different workers. Give every mutable value an owner and reset point. A thread-local cache would still mix players on that thread.
 
 The tables record known state and the tests that exercise it. Retain the IDs when updating an entry. For new globals, singletons, lazy initializers and address-dependent ordering, record their upstream source, embedded owner, readers and writers, reset behavior and regression coverage.
 
@@ -23,11 +23,12 @@ Each [HeliosPlayer](../battlefield/src/agent/player/helios_player.cpp) owns a [P
 
 | ID | Upstream state | Embedded ownership and reset |
 | --- | --- | --- |
-| L-01 | [LocalizationDefault](https://github.com/helios-base/librcsc/blob/a29e97a4c6cc18f231deed0d3465eab9421113e8/rcsc/player/localization_default.cpp#L839-L882) resampling | Each [localizer](../battlefield/src/agent/world/localization_default.cpp) starts with its own MT19937 seeded to `49827140`, independent of the match seed. |
+| L-01 | [LocalizationDefault](https://github.com/helios-base/librcsc/blob/a29e97a4c6cc18f231deed0d3465eab9421113e8/rcsc/player/localization_default.cpp#L839-L882) resampling | Each [localizer](../battlefield/src/agent/world/localization_default.cpp) starts with its own MT19937 seeded to `49827140`, independent of the match seed. Resampling draws y, x, then the point index, matching GCC on x86-64. The L02 kickoff regression checks the first ARM64 divergence. |
 | L-02 | [WorldModel](https://github.com/helios-base/librcsc/blob/a29e97a4c6cc18f231deed0d3465eab9421113e8/rcsc/player/world_model.cpp#L4168-L4176), visibility and synchronization | Each player resets its [world model](../battlefield/src/agent/world/world_model.cpp), previous teammate history, `ViewGridMap` and `SeeState`. |
+| L-03 | Full WorldState archive in WorldModel | The upstream recorder retained up to 6,000 copies per player. Embedded decisions never read this archive. The embedded build omits it and retains the live world, visibility, audio and teammate histories. Replay and closed-loop tests cover all ten seeds. |
 | H-01 | [Strategy](https://github.com/helios-base/helios-base/blob/6fcfbf5b296d3af8bec2b5bcfe1b8d72f484cf37/src/player/strategy.cpp) | Keep initialization, update times and stamina recovery private to each player. Share read-only formation data. |
 | H-02 | Tackle, goalie free kick and other action caches | `PlayerActionCaches` holds the tackle result and angle, goalie movement flags, wait counters, neck scans and action timestamps. Clear them on player reset. |
-| H-03 | Planner singletons and time-indexed results | The player owns `ActionChainHolder`, `FieldAnalyzer`, `KickTable` and the action generators. Share only the immutable kick data. |
+| H-03 | Planner singletons and time-indexed results | The player owns `ActionChainHolder`, `FieldAnalyzer`, `KickTable` and the action generators. Share only the immutable kick data, including precomputed path vectors. Reset releases the shared path reference and clears local state and candidates. |
 | H-04 | [SampleCoach](https://github.com/helios-base/helios-base/blob/6fcfbf5b296d3af8bec2b5bcfe1b8d72f484cf37/src/coach/sample_coach.cpp#L259) substitutions | Each [HeliosCoach](../battlefield/src/agent/coach/helios_coach.cpp) resets its first-substitution flag, world state, communication history and player-type estimates. |
 | H-05 | First-call shooting angle threshold | [FieldAnalyzer](../battlefield/src/agent/player/planner/field_analyzer.hpp) remembers the first `can_shoot_from` threshold per player. Reset `M_can_shoot_angle_thr` before a new match. |
 | H-06 | Queued dribble and its timestamp | [ShortDribbleGenerator](../battlefield/src/agent/player/planner/short_dribble_generator.hpp) clears both on reset. |
@@ -39,3 +40,10 @@ Each [HeliosPlayer](../battlefield/src/agent/player/helios_player.cpp) owns a [P
 - The frozen player’s static link omitted the default intercept evaluator registrar. The [embedded factory](../battlefield/src/agent/player/basic_actions/intercept_evaluator.cpp) preserves the fallback to the first self-intercept result.
 - The reference verifies the 13 formation files against the manifest. The [embedded loader](../battlefield/src/agent/common/formation_set.cpp) checks parsing and goalie consistency and rejects a disk `kick-table`. Build the shared kick data in memory for the active parameters.
 - The reference uses isolated home directories, explicit overlays and built-in pitch landmarks. Keep configuration, player types and protocol history private. Review upstream changes to parameter singletons and pointer ordering alongside the [patch ledger](PATCH_LEDGER.md).
+
+## Resumable runner
+
+| ID | State | Ownership and reset |
+| --- | --- | --- |
+| S-05 | Registration, per-agent command indices, phase ordinals, immediate commands, think flags and round buffers | Each `MatchSession` owns one callback context. It resets cursors, queues, actors and capture before registration, primes the first think and drains shutdown once. The legacy runner retains its engine and detaches callbacks before the context expires. Resumption tests compare every stream and diagnostic after interleaving and thread migration. |
+| S-06 | Session scheduling and shared inputs | Each pool owns a fixed Asio worker set, stable sessions and an atomic flag that rejects concurrent or reentrant access to the pool and its sessions. Only immutable formations and compatible kick data are shared. Duplicate seeds, retained references, worker exceptions and concurrent capture are covered by the pool tests. |

@@ -94,11 +94,11 @@ struct PathSorter {
     bool operator()( const KickTable::Path & lhs,
                      const KickTable::Path & rhs )
       {
-          if ( std::fabs( lhs.max_speed_ - rhs.max_speed_ ) < 1.0e-3 )
+          if ( std::fabs( lhs.max_speed - rhs.max_speed ) < 1.0e-3 )
           {
-              return lhs.power_ < rhs.power_;
+              return lhs.power < rhs.power;
           }
-          return lhs.max_speed_ > rhs.max_speed_;
+          return lhs.max_speed > rhs.max_speed;
       }
 };
 
@@ -286,6 +286,7 @@ KickTable::reset()
     M_player_size = 0.0;
     M_kickable_margin = 0.0;
     M_ball_size = 0.0;
+    M_shared_data.reset();
     M_state_list.clear();
     for ( int i = 0; i < DEST_DIR_DIVS; ++i )
     {
@@ -310,24 +311,14 @@ KickTable::loadFromData( const std::shared_ptr< const KickTableData > & data )
     M_player_size = data->player_size;
     M_kickable_margin = data->kickable_margin;
     M_ball_size = data->ball_size;
+    M_shared_data.reset();
     M_state_list.clear();
     M_state_list.reserve( data->state_list.size() );
     for ( const auto & e : data->state_list )
     {
         M_state_list.emplace_back( e.index, e.dist, e.pos, e.kick_rate );
     }
-    for ( int i = 0; i < DEST_DIR_DIVS; ++i )
-    {
-        M_tables[i].clear();
-        M_tables[i].reserve( data->tables[i].size() );
-        for ( const auto & p : data->tables[i] )
-        {
-            Path path( p.origin, p.dest );
-            path.max_speed_ = p.max_speed;
-            path.power_ = p.power;
-            M_tables[i].push_back( path );
-        }
-    }
+    M_shared_data = data;
     return true;
 }
 
@@ -387,10 +378,10 @@ KickTable::createTables()
         for ( const Path & p : M_tables[i] )
         {
             std::cout << "  table "
-                      << " origin=" << p.origin_
-                      << " dest=" << p.dest_
-                      << " max_speed=" << p.max_speed_
-                      << " power=" << p.power_
+                      << " origin=" << p.origin
+                      << " dest=" << p.dest
+                      << " max_speed=" << p.max_speed
+                      << " power=" << p.power
                       << std::endl;
         }
     }
@@ -413,6 +404,7 @@ KickTable::read( const std::string & file_path )
         return false;
     }
 
+    M_shared_data.reset();
     M_state_list.clear();
     M_state_list.reserve( NUM_STATE );
 
@@ -536,10 +528,10 @@ KickTable::read( const std::string & file_path )
             Path path( 0, 0 );
             if ( std::sscanf( line_buf.c_str(),
                               " %d %d %lf %lf ",
-                              &path.origin_,
-                              &path.dest_,
-                              &path.max_speed_,
-                              &path.power_ ) != 4 )
+                              &path.origin,
+                              &path.dest,
+                              &path.max_speed,
+                              &path.power ) != 4 )
             {
                 return false;
             }
@@ -595,14 +587,14 @@ KickTable::write( const std::string & file_path )
 
     for ( int dir = 0; dir < DEST_DIR_DIVS; ++dir )
     {
-        fout << M_tables[dir].size() << '\n';
+        fout << paths( dir ).size() << '\n';
 
-        for ( const Path & t : M_tables[dir] )
+        for ( const Path & t : paths( dir ) )
         {
-            fout << t.origin_ << ' '
-                 << t.dest_ << ' '
-                 << t.max_speed_ << ' '
-                 << t.power_ << '\n';
+            fout << t.origin << ' '
+                 << t.dest << ' '
+                 << t.max_speed << ' '
+                 << t.power << '\n';
         }
     }
 
@@ -639,6 +631,7 @@ KickTable::createStateList( const PlayerType & player_type )
 #endif
 
     int index = 0;
+    M_shared_data.reset();
     M_state_list.clear();
     M_state_list.reserve( NUM_STATE );
 
@@ -706,8 +699,8 @@ KickTable::createTable( const AngleDeg & angle,
             Vector2D accel = max_vel - vel;
 
             Path path( origin, dest );
-            path.max_speed_ = max_vel.r();
-            path.power_ = accel.r() / M_state_list[dest].kick_rate_;
+            path.max_speed = max_vel.r();
+            path.power = accel.r() / M_state_list[dest].kick_rate_;
             table.push_back( path );
         }
     }
@@ -1667,7 +1660,7 @@ KickTable::simulateThreeStep( const WorldModel & world,
                   target_angle_index );
 #endif
 
-    const std::vector< Path > & table = M_tables[target_angle_index];
+    const std::vector< Path > & table = paths( target_angle_index );
 
     int success_count = 0;
     double max_speed2 = 0.0;
@@ -1677,8 +1670,8 @@ KickTable::simulateThreeStep( const WorldModel & world,
           it != end && count < MAX_TABLE_SIZE && success_count <= 10;
           ++it, ++count )
     {
-        const State & state_1st = M_state_cache[0][it->origin_];
-        const State & state_2nd = M_state_cache[1][it->dest_];
+        const State & state_1st = M_state_cache[0][it->origin];
+        const State & state_2nd = M_state_cache[1][it->dest];
 
         if ( state_1st.flag_ & OUT_OF_PITCH )
         {

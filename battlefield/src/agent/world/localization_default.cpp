@@ -879,8 +879,11 @@ LocalizationDefault::Impl::resamplePoints( const WorldModel & wm,
 
     for ( size_t i = count; i < max_count; ++i )
     {
-        M_points.push_back( M_points[index_dst( M_rng )]
-                            + Vector2D( xy_dst( M_rng ), xy_dst( M_rng ) ) );
+        // GCC x86-64 evaluated the reference expression in this order.
+        const auto y = xy_dst( M_rng );
+        const auto x = xy_dst( M_rng );
+        const auto idx = index_dst( M_rng );
+        M_points.push_back( M_points[idx] + Vector2D( x, y ) );
 #ifdef DEBUG_PRINT_SHAPE
         dlog.addCircle( Logger::WORLD,
                         M_points.back(), 0.01,

@@ -120,30 +120,7 @@ public:
 
     };
 
-    /*!
-      \struct Path
-      \brief used as a heuristic knowledge. path representation between two states
-     */
-    struct Path {
-        int origin_; //!< index of origin state
-        int dest_; //!< index of destination state
-        double max_speed_; //!< reachable ball max speed
-        double power_; //!< kick power to generate max_speed_
-
-        /*!
-          \brief construct a kick path object
-          \param origin index of origin state
-          \param dest index of destination state
-         */
-        Path( const int origin,
-              const int dest )
-            : origin_( origin ),
-              dest_( dest ),
-              max_speed_( 0.0 ),
-              power_( 1000.0 )
-          { }
-
-    };
+    using Path = KickTableData::PathEntry;
 
     /*!
       \struct Sequence
@@ -202,8 +179,14 @@ private:
     //! static state list
     std::vector< State > M_state_list;
 
-    //! static heuristic table
+    // Loaded immutable paths can be shared. Locally generated paths stay private.
+    std::shared_ptr< const KickTableData > M_shared_data;
     std::vector< Path > M_tables[DEST_DIR_DIVS];
+
+    const std::vector< Path > & paths( int dir ) const
+    {
+        return M_shared_data ? M_shared_data->tables[dir] : M_tables[dir];
+    }
 
     //
     // online data

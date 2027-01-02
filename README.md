@@ -6,6 +6,8 @@
 
 LisanAlGaib runs a RoboCup 2D soccer match in a single C++20 process. The engine implements the simulation behavior of `rcssserver` and runs two HELIOS Base teams, each with 11 players and an online coach.
 
+[Resumable sessions and the match pool](battlefield/README.md#resuming-a-match) let one process advance independent matches in parallel. See the [E1 performance measurements](docs/BENCHMARK.md).
+
 The expected results come from independent matches played over UDP with a deterministically patched `rcssserver` and separate HELIOS Base processes. The C++ tests play the same matches from seed and compare the game log and every agent’s inputs and commands byte for byte.
 
 | Directory | What it contains |
@@ -16,7 +18,7 @@ The expected results come from independent matches played over UDP with a determ
 
 ## Build and test
 
-Use the [development container](.devcontainer/devcontainer.json) or a Linux x86-64 environment with the [build prerequisites](battlefield/README.md#build). From the repository root, run the following commands to build and test against the checked-in snapshots. These tests run without Docker.
+Use the [development container](.devcontainer/devcontainer.json) or a Linux x86-64 or ARM64 environment with the [build prerequisites](battlefield/README.md#build). From the repository root, run the following commands to build and test against the checked-in snapshots. These tests run without Docker.
 
 ```sh
 cd battlefield
@@ -24,6 +26,8 @@ cmake --preset e1-test
 cmake --build --preset e1-test
 ctest --preset e1-test
 ```
+
+On ARM64 use `e1-arm64-test` instead of `e1-test` in all three commands.
 
 To verify a single snapshot without compiling the engine, run this from the repository root with Python 3.
 

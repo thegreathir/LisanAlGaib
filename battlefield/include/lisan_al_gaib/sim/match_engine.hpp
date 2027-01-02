@@ -38,6 +38,7 @@ public:
     MatchEngine() = default;
 
     void reset(const MatchConfig& config, SimCallbacks callbacks = {});
+    void detach_callbacks() noexcept { callbacks_ = {}; }
 
     // Phase 1: Registration in canonical order (L01..L11, R01..R11, LC, RC)
     protocol::AgentId register_player(const protocol::CmdInit& init);

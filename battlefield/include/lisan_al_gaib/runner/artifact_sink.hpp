@@ -27,15 +27,16 @@ public:
         bool record_commit_diag = true
     );
 
-    void reset();
+    virtual ~ArtifactSink() = default;
+    virtual void reset();
 
     [[nodiscard]] bool record_streams() const noexcept { return record_streams_; }
     [[nodiscard]] bool record_ulg6() const noexcept { return record_ulg6_; }
     [[nodiscard]] bool record_commit_diag() const noexcept { return record_commit_diag_; }
 
-    void on_obs(protocol::AgentId aid, const protocol::ObsEvent& ev);
-    void on_cmd(protocol::AgentId aid, const protocol::CmdEvent& ev);
-    void on_commit_diag(const protocol::CommitDiagRecord& rec);
+    virtual void on_obs(protocol::AgentId aid, const protocol::ObsEvent& ev);
+    virtual void on_cmd(protocol::AgentId aid, const protocol::CmdEvent& ev);
+    virtual void on_commit_diag(const protocol::CommitDiagRecord& rec);
 
     [[nodiscard]] const protocol::ObsStream& obs_stream(protocol::AgentId aid) const noexcept;
     [[nodiscard]] const protocol::CmdStream& cmd_stream(protocol::AgentId aid) const noexcept;

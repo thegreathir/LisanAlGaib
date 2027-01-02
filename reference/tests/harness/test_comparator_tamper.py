@@ -234,6 +234,7 @@ class TestComparatorTamper(unittest.TestCase):
     def test_both_arch_manifests_valid_and_extra_keys_rejected(self) -> None:
         m_arm64 = load_manifest(ARM64_MANIFEST_PATH)
         self.assertEqual(m_arm64["toolchain"]["target_arch"], "aarch64")
+        self.assertRegex(m_arm64["docker"]["image_digest"], r"^sha256:[0-9a-f]{64}$")
         self.assertEqual(self.manifest["toolchain"]["target_arch"], "x86_64")
 
         bad = copy.deepcopy(self.manifest)

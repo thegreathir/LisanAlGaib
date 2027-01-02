@@ -9,6 +9,7 @@ AgentId TraceHeader::agent_id() const {
 }
 
 bool is_kind_allowed(AgentRole role, Direction direction, EventKind kind) noexcept {
+    if (role != AgentRole::Player && role != AgentRole::OnlineCoach) return false;
     if (direction == Direction::Obs) {
         if (role == AgentRole::Player) {
             switch (kind) {

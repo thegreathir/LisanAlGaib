@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="566" viewBox="0 0 1040 566" role="img" aria-labelledby="title desc">
+<title id="title">Apple M1 decision rounds per second by worker count</title>
+<desc id="desc">Forty full matches in each run. The shaded region has more workers than CPU cores. See the adjacent table for exact results.</desc>
+<rect width="1040" height="566" fill="#ffffff"/>
+<g font-family="system-ui, sans-serif" fill="#17324d">
+<text x="34" y="38" font-weight="700" font-size="24">Apple M1 · Aggregate decision rounds per second</text>
+<rect x="279.2" y="124" width="696.8" height="360" fill="#f1f5f9"/>
+<text x="976" y="114" text-anchor="end" font-size="14">Shading indicates more workers than physical cores</text>
+<path d="M76 484.0 H976" stroke="#cbd5e1"/>
+<text x="65" y="489.0" text-anchor="end" font-size="14">0</text>
+<path d="M76 424.0 H976" stroke="#cbd5e1"/>
+<text x="65" y="429.0" text-anchor="end" font-size="14">250</text>
+<path d="M76 364.0 H976" stroke="#cbd5e1"/>
+<text x="65" y="369.0" text-anchor="end" font-size="14">500</text>
+<path d="M76 304.0 H976" stroke="#cbd5e1"/>
+<text x="65" y="309.0" text-anchor="end" font-size="14">750</text>
+<path d="M76 244.0 H976" stroke="#cbd5e1"/>
+<text x="65" y="249.0" text-anchor="end" font-size="14">1,000</text>
+<path d="M76 184.0 H976" stroke="#cbd5e1"/>
+<text x="65" y="189.0" text-anchor="end" font-size="14">1,250</text>
+<path d="M76 124.0 H976" stroke="#cbd5e1"/>
+<text x="65" y="129.0" text-anchor="end" font-size="14">1,500</text>
+<text x="76.0" y="511" text-anchor="middle" font-size="15">1</text>
+<text x="105.0" y="511" text-anchor="middle" font-size="15">2</text>
+<text x="163.1" y="511" text-anchor="middle" font-size="15">4</text>
+<text x="279.2" y="511" text-anchor="middle" font-size="15">8</text>
+<text x="395.4" y="511" text-anchor="middle" font-size="15">12</text>
+<text x="511.5" y="511" text-anchor="middle" font-size="15">16</text>
+<text x="627.6" y="511" text-anchor="middle" font-size="15">20</text>
+<text x="743.7" y="511" text-anchor="middle" font-size="15">24</text>
+<text x="976.0" y="511" text-anchor="middle" font-size="15">32</text>
+<text x="526" y="547" text-anchor="middle" font-weight="600" font-size="17">Workers</text>
+<path d="M44 76 h26" stroke="#123357" stroke-width="4"/><text x="80" y="81" font-size="16">Complete match</text>
+<polyline points="76.0,409.6 105.0,337.4 163.1,205.0 279.2,139.7 395.4,133.2 511.5,129.4 627.6,125.9 743.7,125.0 976.0,131.9" fill="none" stroke="#123357" stroke-width="2.6"/>
+<circle cx="76.0" cy="409.6" r="3.7" fill="#123357" stroke="white" stroke-width="1"><title>1 workers, Complete match, 310.16 rounds/s</title></circle>
+<circle cx="105.0" cy="337.4" r="3.7" fill="#123357" stroke="white" stroke-width="1"><title>2 workers, Complete match, 610.84 rounds/s</title></circle>
+<circle cx="163.1" cy="205.0" r="3.7" fill="#123357" stroke="white" stroke-width="1"><title>4 workers, Complete match, 1162.44 rounds/s</title></circle>
+<circle cx="279.2" cy="139.7" r="3.7" fill="#123357" stroke="white" stroke-width="1"><title>8 workers, Complete match, 1434.43 rounds/s</title></circle>
+<circle cx="395.4" cy="133.2" r="3.7" fill="#123357" stroke="white" stroke-width="1"><title>12 workers, Complete match, 1461.56 rounds/s</title></circle>
+<circle cx="511.5" cy="129.4" r="3.7" fill="#123357" stroke="white" stroke-width="1"><title>16 workers, Complete match, 1477.50 rounds/s</title></circle>
+<circle cx="627.6" cy="125.9" r="3.7" fill="#123357" stroke="white" stroke-width="1"><title>20 workers, Complete match, 1492.07 rounds/s</title></circle>
+<circle cx="743.7" cy="125.0" r="3.7" fill="#123357" stroke="white" stroke-width="1"><title>24 workers, Complete match, 1495.75 rounds/s</title></circle>
+<circle cx="976.0" cy="131.9" r="3.7" fill="#123357" stroke="white" stroke-width="1"><title>32 workers, Complete match, 1467.04 rounds/s</title></circle>
+<path d="M242 76 h26" stroke="#c84527" stroke-width="4"/><text x="278" y="81" font-size="16">1 round</text>
+<polyline points="76.0,416.8 105.0,359.0 163.1,248.3 279.2,198.6 395.4,196.6 511.5,197.7 627.6,199.9 743.7,203.6 976.0,214.2" fill="none" stroke="#c84527" stroke-width="2.6"/>
+<circle cx="76.0" cy="416.8" r="3.7" fill="#c84527" stroke="white" stroke-width="1"><title>1 workers, 1 round, 279.92 rounds/s</title></circle>
+<circle cx="105.0" cy="359.0" r="3.7" fill="#c84527" stroke="white" stroke-width="1"><title>2 workers, 1 round, 520.91 rounds/s</title></circle>
+<circle cx="163.1" cy="248.3" r="3.7" fill="#c84527" stroke="white" stroke-width="1"><title>4 workers, 1 round, 982.02 rounds/s</title></circle>
+<circle cx="279.2" cy="198.6" r="3.7" fill="#c84527" stroke="white" stroke-width="1"><title>8 workers, 1 round, 1188.98 rounds/s</title></circle>
+<circle cx="395.4" cy="196.6" r="3.7" fill="#c84527" stroke="white" stroke-width="1"><title>12 workers, 1 round, 1197.53 rounds/s</title></circle>
+<circle cx="511.5" cy="197.7" r="3.7" fill="#c84527" stroke="white" stroke-width="1"><title>16 workers, 1 round, 1192.82 rounds/s</title></circle>
+<circle cx="627.6" cy="199.9" r="3.7" fill="#c84527" stroke="white" stroke-width="1"><title>20 workers, 1 round, 1183.86 rounds/s</title></circle>
+<circle cx="743.7" cy="203.6" r="3.7" fill="#c84527" stroke="white" stroke-width="1"><title>24 workers, 1 round, 1168.24 rounds/s</title></circle>
+<circle cx="976.0" cy="214.2" r="3.7" fill="#c84527" stroke="white" stroke-width="1"><title>32 workers, 1 round, 1124.08 rounds/s</title></circle>
+<path d="M440 76 h26" stroke="#078473" stroke-width="4"/><text x="476" y="81" font-size="16">8 rounds</text>
+<polyline points="76.0,410.7 105.0,344.4 163.1,229.7 279.2,162.4 395.4,158.5 511.5,160.8 627.6,160.8 743.7,161.4 976.0,171.5" fill="none" stroke="#078473" stroke-width="2.6"/>
+<circle cx="76.0" cy="410.7" r="3.7" fill="#078473" stroke="white" stroke-width="1"><title>1 workers, 8 rounds, 305.26 rounds/s</title></circle>
+<circle cx="105.0" cy="344.4" r="3.7" fill="#078473" stroke="white" stroke-width="1"><title>2 workers, 8 rounds, 581.70 rounds/s</title></circle>
+<circle cx="163.1" cy="229.7" r="3.7" fill="#078473" stroke="white" stroke-width="1"><title>4 workers, 8 rounds, 1059.71 rounds/s</title></circle>
+<circle cx="279.2" cy="162.4" r="3.7" fill="#078473" stroke="white" stroke-width="1"><title>8 workers, 8 rounds, 1339.95 rounds/s</title></circle>
+<circle cx="395.4" cy="158.5" r="3.7" fill="#078473" stroke="white" stroke-width="1"><title>12 workers, 8 rounds, 1356.34 rounds/s</title></circle>
+<circle cx="511.5" cy="160.8" r="3.7" fill="#078473" stroke="white" stroke-width="1"><title>16 workers, 8 rounds, 1346.86 rounds/s</title></circle>
+<circle cx="627.6" cy="160.8" r="3.7" fill="#078473" stroke="white" stroke-width="1"><title>20 workers, 8 rounds, 1346.75 rounds/s</title></circle>
+<circle cx="743.7" cy="161.4" r="3.7" fill="#078473" stroke="white" stroke-width="1"><title>24 workers, 8 rounds, 1344.02 rounds/s</title></circle>
+<circle cx="976.0" cy="171.5" r="3.7" fill="#078473" stroke="white" stroke-width="1"><title>32 workers, 8 rounds, 1302.16 rounds/s</title></circle>
+<path d="M638 76 h26" stroke="#8b49b9" stroke-width="4"/><text x="674" y="81" font-size="16">32 rounds</text>
+<polyline points="76.0,409.6 105.0,341.9 163.1,226.2 279.2,147.2 395.4,149.5 511.5,147.1 627.6,147.7 743.7,145.1 976.0,145.9" fill="none" stroke="#8b49b9" stroke-width="2.6"/>
+<circle cx="76.0" cy="409.6" r="3.7" fill="#8b49b9" stroke="white" stroke-width="1"><title>1 workers, 32 rounds, 309.80 rounds/s</title></circle>
+<circle cx="105.0" cy="341.9" r="3.7" fill="#8b49b9" stroke="white" stroke-width="1"><title>2 workers, 32 rounds, 592.03 rounds/s</title></circle>
+<circle cx="163.1" cy="226.2" r="3.7" fill="#8b49b9" stroke="white" stroke-width="1"><title>4 workers, 32 rounds, 1074.22 rounds/s</title></circle>
+<circle cx="279.2" cy="147.2" r="3.7" fill="#8b49b9" stroke="white" stroke-width="1"><title>8 workers, 32 rounds, 1403.38 rounds/s</title></circle>
+<circle cx="395.4" cy="149.5" r="3.7" fill="#8b49b9" stroke="white" stroke-width="1"><title>12 workers, 32 rounds, 1393.90 rounds/s</title></circle>
+<circle cx="511.5" cy="147.1" r="3.7" fill="#8b49b9" stroke="white" stroke-width="1"><title>16 workers, 32 rounds, 1403.80 rounds/s</title></circle>
+<circle cx="627.6" cy="147.7" r="3.7" fill="#8b49b9" stroke="white" stroke-width="1"><title>20 workers, 32 rounds, 1401.31 rounds/s</title></circle>
+<circle cx="743.7" cy="145.1" r="3.7" fill="#8b49b9" stroke="white" stroke-width="1"><title>24 workers, 32 rounds, 1411.91 rounds/s</title></circle>
+<circle cx="976.0" cy="145.9" r="3.7" fill="#8b49b9" stroke="white" stroke-width="1"><title>32 workers, 32 rounds, 1408.68 rounds/s</title></circle>
+<path d="M836 76 h26" stroke="#a86400" stroke-width="4"/><text x="872" y="81" font-size="16">128 rounds</text>
+<polyline points="76.0,409.3 105.0,340.8 163.1,221.4 279.2,150.1 395.4,144.5 511.5,142.7 627.6,140.3 743.7,139.4 976.0,142.2" fill="none" stroke="#a86400" stroke-width="2.6"/>
+<circle cx="76.0" cy="409.3" r="3.7" fill="#a86400" stroke="white" stroke-width="1"><title>1 workers, 128 rounds, 311.26 rounds/s</title></circle>
+<circle cx="105.0" cy="340.8" r="3.7" fill="#a86400" stroke="white" stroke-width="1"><title>2 workers, 128 rounds, 596.84 rounds/s</title></circle>
+<circle cx="163.1" cy="221.4" r="3.7" fill="#a86400" stroke="white" stroke-width="1"><title>4 workers, 128 rounds, 1094.03 rounds/s</title></circle>
+<circle cx="279.2" cy="150.1" r="3.7" fill="#a86400" stroke="white" stroke-width="1"><title>8 workers, 128 rounds, 1391.40 rounds/s</title></circle>
+<circle cx="395.4" cy="144.5" r="3.7" fill="#a86400" stroke="white" stroke-width="1"><title>12 workers, 128 rounds, 1414.65 rounds/s</title></circle>
+<circle cx="511.5" cy="142.7" r="3.7" fill="#a86400" stroke="white" stroke-width="1"><title>16 workers, 128 rounds, 1421.95 rounds/s</title></circle>
+<circle cx="627.6" cy="140.3" r="3.7" fill="#a86400" stroke="white" stroke-width="1"><title>20 workers, 128 rounds, 1432.22 rounds/s</title></circle>
+<circle cx="743.7" cy="139.4" r="3.7" fill="#a86400" stroke="white" stroke-width="1"><title>24 workers, 128 rounds, 1435.91 rounds/s</title></circle>
+<circle cx="976.0" cy="142.2" r="3.7" fill="#a86400" stroke="white" stroke-width="1"><title>32 workers, 128 rounds, 1424.15 rounds/s</title></circle>
+</g></svg>
